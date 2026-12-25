@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Zwei aufgefächerte Spielkarten -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+	<rect x="96" y="72" width="240" height="340" rx="28" fill="#2a62c9" transform="rotate(-14 216 242)"/>
+	<rect x="176" y="100" width="240" height="340" rx="28" fill="#fff" stroke="#272b34" stroke-width="16"
+		  transform="rotate(10 296 270)"/>
+	<circle cx="296" cy="270" r="56" fill="#569fff" transform="rotate(10 296 270)"/>
+</svg>

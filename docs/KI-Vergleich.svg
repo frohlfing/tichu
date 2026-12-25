@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 252" width="800" height="252" role="img" aria-label="Punkte je Runde gegen den heuristik-agent">
+<style>
+text { font: 14px system-ui, sans-serif; fill: #191919; } .muted { fill: #666666; font-size: 13px; }
+.page { fill: #ffffff; } .a { fill: #257de0; } .b { fill: #f47230; }
+.line { stroke: #666666; } .error { stroke: #191919; stroke-width: 1.5; }
+@media (prefers-color-scheme: dark) { text { fill: #efefef; } .muted { fill: #9c9c9c; } .page { fill: #191919; }
+.a { fill: #338ced; } .b { fill: #e76624; } .line { stroke: #9c9c9c; } .error { stroke: #efefef; } }
+</style>
+<rect class="page" width="800" height="252" rx="12"/>
+<text x="20" y="28" font-weight="600">Punkte je Runde gegen den heuristik-agent</text>
+<text x="20" y="50" class="muted">Rechts der Linie spielt der Agent besser, links schlechter. Strich: 95-%-Bereich.</text>
+<text x="20" y="89">random-agent</text>
+<rect class="a" x="260.0" y="74" width="293.7" height="20" rx="2"/>
+<path class="error" d="M258.5 84H261.5"/>
+<text x="561.7" y="89">−201,8 ± 1,0</text>
+<text x="20" y="123">statistik-v1-agent</text>
+<rect class="a" x="533.4" y="108" width="20.3" height="20" rx="2"/>
+<path class="error" d="M530.8 118H536.0"/>
+<text x="561.7" y="123">−13,9 ± 1,8</text>
+<text x="20" y="157">statistik-v2-agent</text>
+<rect class="a" x="551.8" y="142" width="1.9" height="20" rx="2"/>
+<path class="error" d="M549.2 152H554.4"/>
+<text x="562.4" y="157">−1,3 ± 1,8</text>
+<text x="20" y="191">heuristik-agent</text>
+<rect class="a" x="553.7" y="176" width="1.0" height="20" rx="2"/>
+<text x="561.7" y="191">Maßstab: 0</text>
+<text x="20" y="225">behavior-selfplay-279k-v2</text>
+<rect class="a" x="553.7" y="210" width="126.3" height="20" rx="2"/>
+<path class="error" d="M676.7 220H683.3"/>
+<text x="691.3" y="225">+86,8 ± 2,3</text>
+<path class="line" d="M553.7 68V236"/>
+</svg>

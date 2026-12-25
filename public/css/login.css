@@ -1,0 +1,48 @@
+/* Anmeldung */
+
+#loginPage {
+    background: #2c3e50;
+}
+
+#loginPage::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: url("../images/background.webp") center / cover;
+    opacity: .15;
+}
+
+#loginPage > * {
+    position: relative;
+}
+
+.credit {
+    width: 700px;
+    margin: 20px 0 60px;
+    font-size: 32px;
+    text-align: center;
+}
+
+.credit a {
+    color: inherit;
+}
+
+#loginForm {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+#loginForm input {
+    width: 500px;
+    padding: 24px;
+    margin-bottom: 20px;
+    font-size: 40px;
+    background: #3b5266cc;
+    border: 1px solid #4a6b82;
+    user-select: text;
+}
+
+#loginForm input::placeholder {
+    color: #a0b3c4;
+}

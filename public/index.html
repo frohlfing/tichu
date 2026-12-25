@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="de">
+<head>
+    <meta charset="utf-8">
+    <meta content="width=device-width, initial-scale=1" name="viewport">
+    <meta content="#000000" name="theme-color">
+    <title>Tichu</title>
+    <link href="favicon.svg" rel="icon" type="image/svg+xml">
+    <!-- Versionszähler: nur hier erhöhen, bei jedem Hochladen mit geänderten Dateien, damit Browser keine alten Fassungen
+         aus dem Cache nehmen. Er gilt für die Stylesheets unter css/, app.js und alle Module unter js/ (Import-Map am Ende der Seite). -->
+    <script>
+        const VERSION = '20261224e';
+        for (const stylesheet of ['base', 'login', 'lobby', 'table']) {
+            document.write(`<link rel="stylesheet" href="css/${stylesheet}.css?v=${VERSION}">`);
+        }
+    </script>
+</head>
+<body>
+
+<!-- Rahmen in Fenstergröße, darin die Spielfläche (1080 x 1920), die als Ganzes hineinskaliert wird -->
+<div id="stage">
+<div id="wrapper">
+    <div class="page" id="loadingPage">
+        <img alt="" class="logo" src="images/logo.webp">
+        <p id="loadingText">wird geladen &hellip;</p>
+        <img alt="" class="spinner" src="images/spinner.webp">
+    </div>
+
+    <div class="page" hidden id="loginPage">
+        <h1>Tichu</h1>
+        <p class="credit">Nach dem Kartenspiel Tichu von
+            <a href="https://www.fatamorgana.ch" rel="noopener" target="_blank">Fata Morgana Spiele, Bern, www.fatamorgana.ch</a></p>
+        <form id="loginForm">
+            <input aria-label="Dein Name" autocomplete="nickname" id="playerName" maxlength="20" placeholder="Dein Name" required>
+            <input aria-label="Name des Tischs" autocomplete="off" id="tableName" maxlength="20" placeholder="Name des Tischs" required>
+            <button class="bigbutton green" id="loginBtn" type="submit">Betreten</button>
+        </form>
+    </div>
+
+    <div class="page" hidden id="lobbyPage">
+        <img alt="" class="logo" src="images/logo.webp">
+        <h1 id="lobbyTitle"></h1>
+        <ul id="lobbySeats"></ul>
+        <p id="lobbyHint"></p>
+        <button class="bigbutton green" id="startBtn" type="button">Spiel starten</button>
+        <button class="bigbutton red" id="lobbyLeaveBtn" type="button">Verlassen</button>
+    </div>
+
+    <div class="page" hidden id="tablePage">
+        <div class="bar top">
+            <button id="leaveBtn" type="button">Verlassen</button>
+            <div id="score"></div>
+            <button id="muteBtn" type="button"></button>
+        </div>
+        <!-- Die Bereiche der vier Spieler erzeugt js/pages/table.js -->
+        <div id="area">
+            <div hidden id="wish"></div>
+            <button aria-label="Bombe auswählen" hidden id="bombBtn" type="button"></button>
+        </div>
+        <div class="bar bottom">
+            <button id="passBtn" type="button">Passen</button>
+            <button id="tichuBtn" type="button">Tichu</button>
+            <button id="playBtn" type="button">Spielen</button>
+        </div>
+    </div>
+
+    <div aria-modal="true" hidden id="dialog" role="dialog"></div>
+    <div hidden id="offline" role="status">
+        Verbindung unterbrochen, neuer Versuch läuft &hellip;
+        <button id="cancelBtn" type="button">Abbrechen</button>
+    </div>
+    <div hidden id="toast" role="alert"></div>
+</div>
+</div>
+
+<script>
+    // Startdiagnose: Scheitert ein ES-Modul (Laden oder Verknüpfen), läuft app.js gar nicht und kann nichts melden.
+    // Dann steht hier statt "wird geladen …" der Fehler bzw. nach 10 s, welche Skripte mit welchem Status kamen.
+    {
+        const sub = document.getElementById('loadingText');
+        const loading = () => !document.getElementById('loadingPage').hidden && sub.textContent.startsWith('wird geladen');
+        addEventListener('error', e => {
+            if (!loading()) return;
+            sub.textContent = `Start fehlgeschlagen: ${e.message || `Datei nicht geladen ${e.target?.src}`}`;
+        }, true);
+        setTimeout(() => {
+            if (!loading()) return;
+            const files = performance.getEntriesByType('resource')
+                .filter(r => /\.(m?js|php)/.test(r.name))
+                .map(r => `${r.name.replace(location.origin, '')} ${r.responseStatus || '?'}`);
+            sub.textContent = `Start hängt. Geladen: ${files.join(', ') || 'nichts'}`;
+        }, 10000);
+    }
+</script>
+<!-- Die Import-Map hängt den Versionszähler (oben im Kopf) an die Module unter js/, ohne die import-Zeilen zu ändern.
+     Ein neues Modul hier eintragen, sonst lädt es ohne Zähler (und nach einer Änderung womöglich aus dem Cache). -->
+<script>
+    {
+        // Pfade unter js/ ohne ".js"; die Ordner (lib, ui, pages, dialogs) gehören zum Namen.
+        const modules = [
+            'lib/api', 'lib/connection', 'lib/sound', 'lib/wakelock',
+            'ui/animation', 'ui/cards', 'ui/overlay',
+            'pages/lobby', 'pages/login', 'pages/table'
+        ];
+        // Die Schlüssel löst der Browser zur vollen Adresse auf; so treffen sie jede Schreibweise im Import (./x.js,
+        // ../lib/x.js).
+        const imports = Object.fromEntries(modules.map(m => [`./js/${m}.js`, `./js/${m}.js?v=${VERSION}`]));
+        document.write(`<script type="importmap">${JSON.stringify({imports})}<\/script>`
+            + `<script type="module" src="app.js?v=${VERSION}"><\/script>`);
+    }
+</script>
+</body>
+</html>

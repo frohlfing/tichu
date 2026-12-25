@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 364" width="800" height="364" role="img" aria-label="Fehler der Schätzungen">
+<style>
+text { font: 14px system-ui, sans-serif; fill: #191919; } .muted { fill: #666666; font-size: 13px; }
+.page { fill: #ffffff; } .a { fill: #257de0; } .b { fill: #f47230; }
+.line { stroke: #666666; } .error { stroke: #191919; stroke-width: 1.5; }
+@media (prefers-color-scheme: dark) { text { fill: #efefef; } .muted { fill: #9c9c9c; } .page { fill: #191919; }
+.a { fill: #338ced; } .b { fill: #e76624; } .line { stroke: #9c9c9c; } .error { stroke: #efefef; } }
+</style>
+<rect class="page" width="800" height="364" rx="12"/>
+<text x="20" y="28" font-weight="600">So weit liegt die Schätzung daneben: Kann mich jemand überstechen?</text>
+<text x="20" y="50" class="muted">Mittlerer Abstand zur wahren Wahrscheinlichkeit in Prozentpunkten. Kürzer ist besser.</text>
+<rect class="b" x="20" y="64" width="12" height="12" rx="2"/><text x="38" y="75" class="muted">heuristik-agent</text>
+<rect class="a" x="140" y="64" width="12" height="12" rx="2"/><text x="158" y="75" class="muted">statistik-v1-agent</text>
+<text x="20" y="117">Einzelkarte</text>
+<rect class="b" x="130" y="96" width="431.2" height="14" rx="2"/>
+<text x="569.2" y="108" class="muted">42,2</text>
+<rect class="a" x="130" y="112" width="15.3" height="14" rx="2"/>
+<text x="153.3" y="124" class="muted">1,5</text>
+<text x="20" y="161">Paar</text>
+<rect class="b" x="130" y="140" width="560.0" height="14" rx="2"/>
+<text x="698.0" y="152" class="muted">54,8</text>
+<rect class="a" x="130" y="156" width="26.6" height="14" rx="2"/>
+<text x="164.6" y="168" class="muted">2,6</text>
+<text x="20" y="205">Drilling</text>
+<rect class="b" x="130" y="184" width="374.0" height="14" rx="2"/>
+<text x="512.0" y="196" class="muted">36,6</text>
+<rect class="a" x="130" y="200" width="27.6" height="14" rx="2"/>
+<text x="165.6" y="212" class="muted">2,7</text>
+<text x="20" y="249">Treppe</text>
+<rect class="b" x="130" y="228" width="423.1" height="14" rx="2"/>
+<text x="561.1" y="240" class="muted">41,4</text>
+<rect class="a" x="130" y="244" width="32.7" height="14" rx="2"/>
+<text x="170.7" y="256" class="muted">3,2</text>
+<text x="20" y="293">Full House</text>
+<rect class="b" x="130" y="272" width="418.0" height="14" rx="2"/>
+<text x="556.0" y="284" class="muted">40,9</text>
+<rect class="a" x="130" y="288" width="28.6" height="14" rx="2"/>
+<text x="166.6" y="300" class="muted">2,8</text>
+<text x="20" y="337">Straße</text>
+<rect class="b" x="130" y="316" width="352.6" height="14" rx="2"/>
+<text x="490.6" y="328" class="muted">34,5</text>
+<rect class="a" x="130" y="332" width="22.5" height="14" rx="2"/>
+<text x="160.5" y="344" class="muted">2,2</text>
+</svg>

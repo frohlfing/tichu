@@ -1,0 +1,52 @@
+/* Lobby */
+
+#lobbyPage {
+    background: #34495e;
+}
+
+#lobbySeats {
+    width: 800px;
+    margin: 50px 0 30px;
+    list-style: none;
+}
+
+#lobbySeats li {
+    display: flex;
+    align-items: center;
+    height: 130px;
+    padding: 0 25px;
+    margin-bottom: 14px;
+    border-radius: 8px;
+    background: #2c3e50;
+}
+
+#lobbySeats span {
+    flex: 1;
+    overflow: hidden;
+    font-size: 42px;
+    white-space: nowrap;
+}
+
+#lobbySeats small {
+    display: block;
+    font-size: 26px;
+    color: #a0b3c4;
+}
+
+#lobbySeats button {
+    width: 90px;
+    height: 90px;
+    margin-left: 15px;
+    font-size: 34px;
+    background: #4a6b82;
+}
+
+#lobbySeats button:disabled {
+    background: #3a4b58;
+    color: #787878;
+}
+
+#lobbyHint {
+    margin-bottom: 20px;
+    font-size: 32px;
+}

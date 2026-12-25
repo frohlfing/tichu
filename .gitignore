@@ -1,0 +1,10 @@
+/.env
+/.idea
+/data
+.DS_Store
+config.php
+/.htpasswd
+public/.htaccess
+/ai/.venv
+__pycache__
+/docs/E-Mail_Urheberrechte

@@ -1,0 +1,5 @@
+numba
+numpy
+requests
+torch
+tqdm

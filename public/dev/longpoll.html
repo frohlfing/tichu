@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="de">
+<head>
+    <meta charset="utf-8">
+    <meta content="width=device-width, initial-scale=1" name="viewport">
+    <title>Long-Polling-Test</title>
+    <link href="../css/base.css" rel="stylesheet">
+    <style>
+        main { max-width: 760px; margin: 0 auto; padding: 1rem; }
+        pre { background: var(--card); border: 1px solid var(--rule); border-radius: 6px; padding: .8rem; white-space: pre-wrap; }
+    </style>
+</head>
+<body>
+<header>
+    <div class="eyebrow">Tichu</div>
+    <h1>Long-Polling-Test</h1>
+</header>
+<main>
+    <p><b>1. Gleichzeitig:</b> 20 Anfragen zu je 5 s. Zeigt, wie viele der Server wirklich gleichzeitig bearbeitet.</p>
+    <button class="btn" data-test="parallel" type="button">Gleichzeitig (ca. 5–60 s)</button>
+    <p><b>2. Dauer:</b> hält einzelne Anfragen 10, 25, 50 und 100 s offen.</p>
+    <button class="btn" data-test="duration" type="button">Dauer (ca. 100 s)</button>
+    <p><b>3. Spielbetrieb:</b> vier Mitspieler warten auf Nachrichten, alle 2 s kommt eine. Für einen echten Test auf
+        mehreren Geräten zugleich starten.</p>
+    <button class="btn" data-minutes="1" data-test="game" type="button">Spielbetrieb 1 min</button>
+    <button class="btn" data-minutes="10" data-test="game" type="button">Spielbetrieb 10 min</button>
+    <p>Ergebnis:</p>
+    <pre id="log"></pre>
+</main>
+<script>
+    /** Ausgabefeld für die Ergebnisse. */
+    const logBox = document.getElementById('log');
+
+    /** Alle Knöpfe; während eines Tests gesperrt. */
+    const buttons = [...document.querySelectorAll('button')];
+
+    /**
+     * Hängt eine Zeile an das Ergebnis an.
+     * @param {string} text Zeile
+     * @returns {void}
+     */
+    function log(text) {
+        logBox.textContent += `${new Date().toLocaleTimeString('de')}  ${text}\n`;
+    }
+
+    /**
+     * Wartet.
+     * @param {number} ms Millisekunden
+     * @returns {Promise<void>}
+     */
+    function sleep(ms) {
+        return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    /**
+     * Ruft longpoll.php auf.
+     * @param {string} query Abfrage ohne "?"
+     * @param {string} [method] HTTP-Methode
+     * @returns {Promise<Object>} Antwort
+     * @throws {Error} bei Netzwerkfehler, Fehlerstatus oder ausbleibender Antwort (180 s)
+     */
+    async function call(query, method = 'GET') {
+        const res = await fetch(`longpoll.php?${query}&r=${Math.random()}`,
+            {method, cache: 'no-store', signal: AbortSignal.timeout(180000)});
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+    }
+
+    /**
+     * Größte Zahl gleichzeitig laufender Anfragen, nach der Uhr des Servers.
+     * @param {{start: number, end: number}[]} runs Laufzeiten
+     * @returns {number} Anzahl
+     */
+    function maxOverlap(runs) {
+        return Math.max(0, ...runs.map(a => runs.filter(b => b.start <= a.start && a.start < b.end).length));
+    }
+
+    /**
+     * Zählt Fehlermeldungen, z. B. "3× HTTP 503".
+     * @param {string[]} errors Meldungen
+     * @returns {string} Zusammenfassung
+     */
+    function summarize(errors) {
+        const counts = {};
+        for (const e of errors) counts[e] = (counts[e] || 0) + 1;
+        return Object.entries(counts).map(([text, n]) => `${n}× ${text}`).join(', ') || 'keine';
+    }
+
+    /** Die Tests, benannt nach data-test des Knopfs. */
+    const tests = {
+        async parallel() {
+            const begin = performance.now();
+            const results = await Promise.allSettled(Array.from({length: 20}, () => call('mode=hold&seconds=5')));
+            const runs = results.filter(r => r.status === 'fulfilled').map(r => r.value);
+            const errors = results.filter(r => r.status === 'rejected').map(r => r.reason.message);
+            log(`Gleichzeitig: ${maxOverlap(runs)} von 20, nach ${((performance.now() - begin) / 1000).toFixed(1)} s fertig, `
+                + `Fehler: ${summarize(errors)}`);
+        },
+
+        async duration() {
+            await Promise.all([10, 25, 50, 100].map(async seconds => {
+                try {
+                    const run = await call(`mode=hold&seconds=${seconds}`);
+                    log(`Dauer ${seconds} s: ok (${(run.end - run.start).toFixed(1)} s)`);
+                } catch (err) {
+                    log(`Dauer ${seconds} s: ${err.message}`);
+                }
+            }));
+        },
+
+        async game(button) {
+            const until = performance.now() + Number(button.dataset.minutes) * 60000;
+            const sentAt = new Map();
+            const delays = [];
+            const errors = [];
+            let received = 0;
+            const {count} = await call('mode=info');
+
+            const listen = async () => {
+                let since = count;
+                while (performance.now() < until) {
+                    try {
+                        const message = await call(`mode=wait&since=${since}`);
+                        if (message.count > since) received++;
+                        if (message.count > since && sentAt.has(message.id)) {
+                            delays.push(performance.now() - sentAt.get(message.id));
+                        }
+                        since = message.count;
+                    } catch (err) {
+                        errors.push(`Warten: ${err.message}`);
+                        await sleep(1000);
+                    }
+                }
+            };
+
+            const send = async () => {
+                while (performance.now() < until) {
+                    await sleep(2000);
+                    const id = Math.random().toString(36).slice(2);
+                    sentAt.set(id, performance.now());
+                    try {
+                        await call(`id=${id}`, 'POST');
+                    } catch (err) {
+                        errors.push(`Senden: ${err.message}`);
+                    }
+                }
+            };
+
+            await Promise.all([listen(), listen(), listen(), listen(), send()]);
+            delays.sort((a, b) => a - b);
+            const at = share => delays.length ? `${Math.round(delays[Math.floor((delays.length - 1) * share)])} ms` : '–';
+            log(`Spielbetrieb ${button.dataset.minutes} min: ${sentAt.size} gesendet, ${received} empfangen, Verzögerung `
+                + `Mitte ${at(.5)}, 95 % unter ${at(.95)}, höchstens ${at(1)}, Fehler: ${summarize(errors)}`);
+        },
+    };
+
+    for (const button of buttons) {
+        button.addEventListener('click', async () => {
+            buttons.forEach(b => b.disabled = true);
+            log(`${button.textContent} läuft …`);
+            try {
+                await tests[button.dataset.test](button);
+            } catch (err) {
+                log(`Abgebrochen: ${err.message}`);
+            }
+            buttons.forEach(b => b.disabled = false);
+        });
+    }
+
+    call('mode=info').then(info => {
+        const protocol = performance.getEntriesByType('resource').find(r => r.name.includes('mode=info'))?.nextHopProtocol;
+        log(`PHP ${info.php} (${info.sapi}), max_execution_time ${info.maxExecutionTime} s, Protokoll ${protocol || '?'}`);
+        if (protocol === 'http/1.1') log('Achtung: Bei HTTP/1.1 öffnet der Browser selbst nur etwa 6 Verbindungen zugleich.');
+    }).catch(err => log(`Server antwortet nicht: ${err.message}`));
+</script>
+</body>
+</html>
