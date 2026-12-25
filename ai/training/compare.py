@@ -1,7 +1,8 @@
 """
 Vergleicht die Agenten miteinander: jeder gegen jeden, jede Kartenverteilung zweimal mit vertauschten Teams. Misst außerdem,
 wie gut heuristik-agent und statistik-v1-agent ihre Chancen schätzen. Schreibt data/training/comparison.json und die Diagramme
-docs/KI-Vergleich.svg und docs/KI-Schaetzung.svg; beschrieben ist alles in docs/KI-Vergleich.md.
+docs/Statistik-Vergleich.svg und docs/Statistik-Schaetzung.svg. Beschrieben sind die Agenten in docs/KI-Vergleich.md, die
+statistik-agents und die Diagramme in docs/Wahrscheinlichkeitsberechnung.md.
 
 Aufruf: python ai/training/compare.py <Lauf des Netzes> [--deals 10000] [--workers 6] [--draw]
 """
@@ -137,9 +138,9 @@ def draw_points(name: str, result: dict) -> str:
     def x(value: float) -> float:
         return left + (value - low) / (high - low) * (right - left)
 
-    parts = ['<text x="20" y="28" font-weight="600">Punkte je Runde gegen den heuristik-agent</text>',
-             '<text x="20" y="50" class="muted">Rechts der Linie spielt der Agent besser, links schlechter. '
-             'Strich: 95-%-Bereich.</text>']
+    parts = ['<text x="20" y="28" font-weight="600">Statistik-KI: Spielt sie mit genauen Wahrscheinlichkeiten besser?</text>',
+             '<text x="20" y="50" class="muted">Punkte je Runde gegen den heuristik-agent. Rechts der Linie besser, links '
+             'schlechter. Strich: 95-%-Bereich.</text>']
     for i, (name, points, error) in enumerate(rows):
         y = top + 34 * i
         a, b = sorted((x(0), x(points)))
@@ -151,14 +152,14 @@ def draw_points(name: str, result: dict) -> str:
         end = max(x(points + error), x(0)) + 8
         parts.append(f'<text x="{end:.1f}" y="{y + 15}">{label}</text>')
     parts.append(f'<path class="line" d="M{x(0):.1f} {top - 6}V{top + 34 * len(rows) - 8}"/>')
-    return _svg(800, top + 34 * len(rows) + 8, "Punkte je Runde gegen den heuristik-agent", parts)
+    return _svg(800, top + 34 * len(rows) + 8, "Statistik-KI: Punkte je Runde gegen den heuristik-agent", parts)
 
 
 def draw_errors(errors: dict) -> str:
     """Balkenpaare: mittlerer Fehler der Schätzung je Typ."""
     left, width, top = 130, 560, 96
     most = max(max(row[:2]) for row in errors.values())
-    parts = ['<text x="20" y="28" font-weight="600">So weit liegt die Schätzung daneben: Kann mich jemand überstechen?</text>',
+    parts = ['<text x="20" y="28" font-weight="600">Statistik-KI: Wie genau schätzt sie, ob mich jemand überstechen kann?</text>',
              '<text x="20" y="50" class="muted">Mittlerer Abstand zur wahren Wahrscheinlichkeit in Prozentpunkten. '
              'Kürzer ist besser.</text>',
              '<rect class="b" x="20" y="64" width="12" height="12" rx="2"/><text x="38" y="75" class="muted">heuristik-agent</text>',
@@ -171,7 +172,7 @@ def draw_errors(errors: dict) -> str:
                          'height="14" rx="2"/>')
             parts.append(f'<text x="{left + value / most * width + 8:.1f}" y="{y + offset + 12}" class="muted">'
                          + f"{value:.1f}".replace(".", ",") + "</text>")
-    return _svg(800, top + 44 * len(errors) + 4, "Fehler der Schätzungen", parts)
+    return _svg(800, top + 44 * len(errors) + 4, "Statistik-KI: Fehler der Schätzungen", parts)
 
 
 def _svg(width: int, height: int, title: str, parts: list) -> str:
@@ -200,8 +201,8 @@ def main() -> None:
         RESULT.write_text(json.dumps({"net": args.name, "deals": args.deals, "points": points, "errors": errors},
                                      ensure_ascii=False, indent=2), encoding="utf-8")
     result = json.loads(RESULT.read_text(encoding="utf-8"))
-    DOCS.joinpath("KI-Vergleich.svg").write_text(draw_points(result["net"], result["points"]), encoding="utf-8")
-    DOCS.joinpath("KI-Schaetzung.svg").write_text(draw_errors(result["errors"]), encoding="utf-8")
+    DOCS.joinpath("Statistik-Vergleich.svg").write_text(draw_points(result["net"], result["points"]), encoding="utf-8")
+    DOCS.joinpath("Statistik-Schaetzung.svg").write_text(draw_errors(result["errors"]), encoding="utf-8")
 
 
 if __name__ == "__main__":

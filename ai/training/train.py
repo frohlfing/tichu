@@ -2,10 +2,10 @@
 Selbstspiel-Training (Stufe 3 aus docs/KI-Plan.md): spielen, lernen, messen, wieder von vorn.
 
 Alles zu einem Lauf liegt in data/training/<Name>/: config.json (Einstellungen), metrics.jsonl (Messwerte, zeigt
-dashboard.py als Diagramme), state.pt (letzter Stand zum Fortsetzen), nets/ (ältere Stände als Gegner).
+public/dev/training.php als Diagramme), state.pt (letzter Stand zum Fortsetzen), nets/ (ältere Stände als Gegner).
 
 Aufruf: python ai/training/train.py <Name> [--minutes 60] [--set rate=0.0005 sizes=[512,256,128] ...]
-        Derselbe Name setzt den Lauf fort. Anhalten mit Strg+C oder auf der Diagrammseite.
+        Derselbe Name setzt den Lauf fort. Anhalten mit Strg+C.
 """
 
 import argparse
@@ -273,8 +273,7 @@ class Training:
 
 def run(name: str, minutes: float, create, step) -> None:
     """
-    Führt einen Lauf aus: bis zum Zeitlimit, bis Strg+C, bis die Datei "stop" in seinem Ordner auftaucht oder bis step()
-    nichts mehr liefert. Jeder Durchlauf landet in metrics.jsonl.
+    Führt einen Lauf aus: bis zum Zeitlimit, bis Strg+C oder bis step() nichts mehr liefert. Jeder Durchlauf landet in metrics.jsonl.
 
     :param name: Name des Laufs.
     :param minutes: Zeitlimit.
@@ -282,7 +281,7 @@ def run(name: str, minutes: float, create, step) -> None:
     :param step: Bekommt das Training, macht einen Durchlauf und gibt die Messwerte zurück, None = fertig.
     """
     path = Path(config.DATA_PATH, "training", name)
-    running, stop = path / "running", path / "stop"
+    running = path / "running"
     if running.exists() and time.time() - running.stat().st_mtime < 10:
         raise SystemExit("Dieser Lauf rechnet schon.")
     path.mkdir(parents=True, exist_ok=True)
@@ -293,15 +292,13 @@ def run(name: str, minutes: float, create, step) -> None:
     try:
         lower_priority()
         training = create()
-        stop.unlink(missing_ok=True)
-        while time.time() < end and not stop.exists() and (entry := step(training)):
+        while time.time() < end and (entry := step(training)):
             with open(path / "metrics.jsonl", "a", encoding="utf-8") as file:
                 file.write(json.dumps(entry) + "\n")
             print(entry, flush=True)
     except KeyboardInterrupt:
         print("Angehalten; der letzte vollständige Durchlauf ist gespeichert.")
     finally:
-        stop.unlink(missing_ok=True)
         finished.set()
         life.join()
 

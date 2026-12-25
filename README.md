@@ -131,12 +131,10 @@ tichu/                                  # Projektroot
  │    │    └── report.py                # Zahlen zum Bestand und zur Auswahl fürs Training
  │    ├── training/                     # Training und Messung, siehe docs/KI-Plan.md
  │    │    ├── agents/                  # Die Agenten: random, heuristik, statistik (v1, v2), net (v1 bis v5)
- │    │    ├── dashboard/               # Diagrammseite
  │    │    ├── lib/                     # Spielregeln, Netz, Selbstspiel
  │    │    ├── mini/                    # Versuch: kleines Netz lernt aus Selbstspiel
  │    │    ├── compare.py               # Vergleicht alle Agenten miteinander, siehe docs/KI-Vergleich.md
  │    │    ├── config.py                # Gemeinsame Einstellungen
- │    │    ├── dashboard.py             # Zeigt das Training als Diagramme (http://localhost:8088/)
  │    │    ├── export.py                # Schreibt ein trainiertes Netz für PHP
  │    │    ├── measure.py               # Misst ein trainiertes Netz genau
  │    │    ├── prepare.py, pretrain.py  # Vortraining mit Partien der Brettspielwelt
@@ -220,6 +218,7 @@ zur Anwendung.
 
 - `info.php`: Zeigt die PHP-Konfiguration.
 - `longpoll.html`: Prüft, ob der Server Long Polling verträgt (Gegenstelle: `longpoll.php`).
+- `training.php`: Zeigt das Training der KI als Diagramme. Nur auf dem eigenen Rechner sinnvoll, dort liegen die Messwerte.
 
 **Wichtig:** `public/dev/` gehört **nicht dauerhaft** auf den Produktivserver. Nach Gebrauch dort löschen – ein
 Server-Interna preisgebender `phpinfo()`-Endpunkt soll keine Dauereinrichtung sein.
@@ -320,8 +319,8 @@ eigenen Rechner (`ai/`), nicht auf dem Webspace.
 
 - [docs/KI-Plan.md](docs/KI-Plan.md): Aufbau, Training und Einsatz
 - [docs/KI-Protokoll.md](docs/KI-Protokoll.md): jede Entscheidung zu Aufbau und Training mit Messwert
-- [docs/KI-Vergleich.md](docs/KI-Vergleich.md): alle KIs im Vergleich und warum genaue Wahrscheinlichkeiten nicht reichen
-- [docs/Wahrscheinlichkeitsberechnung.md](docs/Wahrscheinlichkeitsberechnung.md): Mathematik, Rechenweg und statistik-agents
+- [docs/KI-Vergleich.md](docs/KI-Vergleich.md): alle Agenten und Netze im Vergleich
+- [docs/Wahrscheinlichkeitsberechnung.md](docs/Wahrscheinlichkeitsberechnung.md): Mathematik, statistik-agents und warum genaue Wahrscheinlichkeiten nicht reichen
 - [docs/Brettspielwelt.md](docs/Brettspielwelt.md): Herkunft und Auswahl der Partien
 
 ## Offene Punkte

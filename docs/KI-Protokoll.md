@@ -1,8 +1,8 @@
 # Protokoll der KI-Entwicklung
 
 Jede Entscheidung zu Aufbau und Training mit Grund und Messwert, die neueste zuerst. Alle Punkte sind der mittlere Vorsprung je
-Runde gegen den heuristik-agent (H1), ± ist der Standardfehler. Die Seite zum Training (`ai/training/dashboard.py`) zeigt dieses
-Protokoll unter den Diagrammen.
+Runde gegen den heuristik-agent (H1), ± ist der Standardfehler. Die Kurven dazu zeigt
+`public/dev/training.php`.
 
 ## 7 · Größeres Netz mit demselben Rezept
 

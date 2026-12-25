@@ -123,7 +123,7 @@ Entscheidung, volle Suche nur bei jeder vierten Entscheidung; die übrigen spiel
 
 ## 6. Umgebung mit Diagrammen
 
-Python-Skripte unter `ai/training/` mit einer Seite im Browser, die sich während des Trainings aktualisiert:
+Python-Skripte unter `ai/training/`, dazu eine Seite im Browser, die sich während des Trainings aktualisiert:
 
 | Diagramm                     | Woran man Fortschritt erkennt                                                  |
 |------------------------------|--------------------------------------------------------------------------------|
@@ -134,20 +134,19 @@ Python-Skripte unter `ai/training/` mit einer Seite im Browser, die sich währen
 | Tichu: Zahl und Erfolgsquote | über 50 % geschafft lohnt sich                                                 |
 | Runden je Sekunde, Restzeit  | ob das Tempo stimmt und wie lange es noch dauert                               |
 
-Starten, im Projektroot:
+Die Seite ist `public/dev/training.php`, auf dem eigenen Rechner http://tichu.test/dev/training.php. Sie zeigt nur an. Gestartet
+und fortgesetzt wird das Training auf der Kommandozeile, im Projektroot:
 
 ```
-ai\.venv\Scripts\python ai/training/dashboard.py
+ai\.venv\Scripts\python -X utf8 ai/training/train.py <Name> --minutes 120
 ```
 
-Danach http://localhost:8088/ öffnen.
-
-Dazu Start, Pause und Fortsetzen. Nach jedem Durchlauf wird gespeichert, das Training übersteht also auch einen Neustart.
+Ein neuer Name beginnt einen neuen Lauf, ein vorhandener setzt ihn fort. Strg+C hält an. Nach jedem Durchlauf wird gespeichert,
+das Training übersteht also auch einen Neustart.
 
 ```
 ai/training/
  ├── train.py             # Selbstspiel-Training (Stufe 3)
- ├── dashboard.py         # Diagrammseite, dashboard/index.html
  ├── compare.py           # vergleicht alle KIs miteinander (KI-Vergleich.md)
  ├── export.py            # schreibt ein Netz für PHP
  ├── measure.py           # misst ein Netz genau, auch gegen ein anderes
@@ -298,8 +297,7 @@ Die Wiederholungen sind verlässlicher: Die ersten Messungen liefen mit einem PH
 Weitere Ergebnisse:
 
 - **Genaue Wahrscheinlichkeiten machen den heuristik-agent nicht stärker.** Mit denselben Regeln spielt er sogar 14 Punkte je Runde
-  schlechter, mit angepassten gleich gut. Messwerte: [KI-Vergleich.md](KI-Vergleich.md), Rechenweg:
-  [Wahrscheinlichkeitsberechnung.md](Wahrscheinlichkeitsberechnung.md).
+  schlechter, mit angepassten gleich gut. Rechenweg und Messwerte: [Wahrscheinlichkeitsberechnung.md](Wahrscheinlichkeitsberechnung.md).
 - **Tichu-Ansage:** Eine einfache Güte der Hand erreichte die Schwelle in 605 Runden kein einziges Mal. Mit der neuen Schätzung gelingen
   im Spiel unter KIs etwa drei von vier kleinen Tichus, das bringt +4,6 ± 2,4 Punkte je Runde.
 

@@ -162,18 +162,39 @@ hi = (hi₁ + hi₂ + hi₃) / 3
 lo = (lo₁ + lo₂ + lo₃) / 3 · (1 − hi)
 ```
 
-Sieben Varianten wurden ausprobiert, diese war die beste. Alle Messwerte stehen in [KI-Vergleich.md](KI-Vergleich.md).
+Sieben Varianten wurden ausprobiert, diese war die beste.
+
+### Ausprobierte Varianten
+
+Vorversuche gegen den heuristik-agent. Nur die beste Anpassung kam in den Vergleich in Abschnitt 4 und wurde dafür neu gemessen, denn das
+beste von mehreren Ergebnissen sieht leicht zu gut aus.
+
+| Was die Regeln bekommen (`lo` = etwas Niedrigeres da, `hi` = kann überstechen) | Punkte je Runde                     |
+|--------------------------------------------------------------------------------|-------------------------------------|
+| `lo` und `hi`: irgendeiner der drei Mitspieler (**statistik-v1-agent**)        | −15,0 ± 2,0                         |
+| `lo` und `hi`: nur die beiden Gegner                                           | −15,4 ± 2,0                         |
+| `lo` und `hi`: Durchschnitt der drei Mitspieler                                | −7,2 ± 2,0, Wiederholung −2,9 ± 1,8 |
+| `1 − hi` statt `lo`, irgendeiner                                               | −29,9 ± 1,8                         |
+| `1 − hi` statt `lo`, Durchschnitt                                              | −30,8 ± 1,8                         |
+| `lo · (1 − hi)` statt `lo`, irgendeiner                                        | −10,4 ± 1,9                         |
+| `lo · (1 − hi)` statt `lo`, Durchschnitt (**statistik-v2-agent**)              | +0,8 ± 1,8                          |
 
 ## 4. Das Ergebnis
 
-![Fehler der Schätzungen](KI-Schaetzung.svg)
+### Die Wahrscheinlichkeiten stimmen
 
-**Die Wahrscheinlichkeiten stimmen.** Der statistik-v1-agent liegt je nach Kombination 1,5 bis 3,2 Prozentpunkte neben dem ausgezählten Wert, der
-heuristik-agent 35 bis 55.
+![Statistik-KI: Fehler der Schätzungen](Statistik-Schaetzung.svg)
 
-![Punkte je Runde gegen den heuristik-agent](KI-Vergleich.svg)
+In 400 Spielsituationen wurden die verdeckten Karten je 200-mal neu verteilt und gezählt, wie oft ein Mitspieler die Kombination
+wirklich überstechen konnte (auch mit einer Bombe). Der statistik-v1-agent liegt im Mittel 1,5 bis 3,2 Prozentpunkte daneben, und
+schon das begrenzte Auszählen selbst schwankt um 1 bis 3 Punkte. Der heuristik-agent liegt 35 bis 55 Prozentpunkte daneben: Seine
+Werte sind keine Wahrscheinlichkeiten, sondern eine Rangfolge.
 
-**Gewonnen ist damit nichts.** Gemessen über 9999 Kartenverteilungen, jede zweimal mit vertauschten Teams:
+### Gewonnen ist damit nichts
+
+![Statistik-KI: Punkte je Runde gegen den heuristik-agent](Statistik-Vergleich.svg)
+
+Gemessen über 9999 Kartenverteilungen, jede zweimal mit vertauschten Teams, ± ist der Standardfehler:
 
 | Agent                     | Punkte je Runde gegen den heuristik-agent |
 |---------------------------|-------------------------------------------|
@@ -181,8 +202,18 @@ heuristik-agent 35 bis 55.
 | statistik-v2-agent        | −1,3 ± 0,9 (kein gesicherter Unterschied) |
 | behavior-selfplay-279k-v2 | +86,8 ± 1,2                               |
 
-Die Wahrscheinlichkeiten beantworten, ob jemand überstechen **kann**. Ob er es **tut** und welcher Zug die ganze Hand am besten leert, sagen sie nicht.
-Das neuronale Netz bekommt gar keine Wahrscheinlichkeiten und spielt trotzdem viel besser, weil es genau das aus Partien lernt.
+Wie alle Agenten gegeneinander abschneiden, steht in [KI-Vergleich.md](KI-Vergleich.md).
+
+### Warum hilft das genaue Wissen nicht?
+
+Gemessen ist nur, dass es nicht hilft. Die folgenden Gründe sind Erklärungen, die zu den Messungen passen:
+
+- **Fast alles ist sicher.** Früh in der Runde liegen die genauen Werte überall nahe 100 % und unterscheiden die Züge kaum (Beispiel in
+  Abschnitt 3).
+- **Können ist nicht wollen.** Die Wahrscheinlichkeiten sagen, ob jemand überstechen *kann*. Ob er es *tut*, hängt vom Stich, von seinem
+  Blatt, vom Partner und von Ansagen ab.
+- **Der Zug zählt, nicht die Karte.** Entscheidend ist, wie die ganze Hand am besten leer wird. Das neuronale Netz bekommt gar keine
+  Wahrscheinlichkeiten und spielt trotzdem viel besser, weil es genau das aus Partien lernt.
 
 **Was offen bleibt:** Geprüft ist nur der Einsatz in den Regeln des heuristik-agent. Nicht ausprobiert ist,
 
@@ -197,4 +228,5 @@ ai\.venv\Scripts\python ai/training/test_chances.py
 ai\.venv\Scripts\python ai/training/compare.py behavior-selfplay-279k-v2 --deals 9999 --workers 9
 ```
 
-Der erste Befehl prüft die Rechnung, der zweite wiederholt den Vergleich der Agenten (rund zehn Minuten).
+Der erste Befehl prüft die Rechnung, der zweite wiederholt den Vergleich der Agenten (rund zehn Minuten) und zeichnet die beiden
+Diagramme neu.

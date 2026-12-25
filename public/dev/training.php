@@ -1,3 +1,56 @@
+<?php
+
+/**
+ * Zeigt das Training der KI als Diagramme, gelesen aus data/training/. Solange ein Training rechnet, wachsen die Kurven
+ * mit. Gestartet, fortgesetzt und angehalten wird es nur auf der Kommandozeile (ai/training/train.py).
+ *
+ * GET /dev/training.php        -> die Seite
+ * GET /dev/training.php?data   -> {"versions": alle Agenten im Vergleich, "runs": [{name, running, config, metrics}]}
+ */
+
+require_once __DIR__ . '/../../config.php';
+require_once __DIR__ . '/../api/lib/http.php';
+
+/**
+ * Ordner aller Läufe.
+ * @var string
+ */
+const TRAINING_DIR = DATA_DIR . '/training';
+
+/**
+ * Liest alle Läufe.
+ * @return array[] Je Lauf name, running, config und metrics (jede Messung, dazu der letzte Durchlauf)
+ */
+function read_runs(): array
+{
+    $runs = [];
+    foreach (glob(TRAINING_DIR . '/*/config.json') ?: [] as $file) {
+        $dir = dirname($file);
+        $lines = is_file("$dir/metrics.jsonl") ? file("$dir/metrics.jsonl") : [];
+        // Die letzte Zeile kann gerade erst halb geschrieben sein.
+        $metrics = array_values(array_filter(array_map(fn($line) => json_decode($line, true), $lines)));
+        $last = array_key_last($metrics);
+        $runs[] = [
+            'name' => basename($dir),
+            // train.py erneuert diese Datei alle zwei Sekunden
+            'running' => time() - (int)@filemtime("$dir/running") < 10,
+            'config' => json_decode(file_get_contents($file), true),
+            'metrics' => array_values(array_filter($metrics, fn($entry, $i) => isset($entry['h1']) || $i === $last,
+                ARRAY_FILTER_USE_BOTH)),
+        ];
+    }
+    return $runs;
+}
+
+header('Cache-Control: no-store');
+if (isset($_GET['data'])) {
+    $versions = TRAINING_DIR . '/versions.json';
+    json_response(200, [
+        'versions' => is_file($versions) ? json_decode(file_get_contents($versions), true) : [],
+        'runs' => read_runs(),
+    ]);
+}
+?>
 <!DOCTYPE html>
 <html lang="de">
 <head>
@@ -28,11 +81,6 @@ header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-
 h1 { font-size: 20px; margin: 0 auto 0 0; }
 h2 { font-size: 15px; margin: 0; }
 p { margin: 2px 0 8px; color: var(--muted); font-size: 13px; }
-button { font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--line);
-    border-radius: 8px; padding: 6px 12px; min-height: 36px; }
-button { cursor: pointer; }
-button:disabled { opacity: .5; cursor: default; }
-:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .chart { background: var(--surface); border-radius: 12px; padding: 14px 16px; }
 .charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 #state { color: var(--muted); font-size: 14px; }
@@ -50,18 +98,11 @@ svg text { fill: var(--muted); font-size: 12px; font-variant-numeric: tabular-nu
     border-radius: 8px; padding: 6px 10px; font-size: 13px; white-space: nowrap; box-shadow: 0 2px 8px #0002; }
 .tip div { color: var(--muted); }
 .tip b { color: var(--text); }
-details { margin-top: 12px; background: var(--surface); border-radius: 12px; padding: 12px 16px; }
 .bars { display: grid; grid-template-columns: max-content 1fr; gap: 8px 12px; align-items: center; font-size: 14px; }
 .bar { white-space: nowrap; display: flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
 .bar i { height: 20px; background: var(--blue); border-radius: 0 4px 4px 0; min-width: 2px; flex-shrink: 0; }
 .bar i.minus { border-radius: 4px 0 0 4px; }
-.log { max-width: 75ch; }
-.log h3 { font-size: 16px; margin: 20px 0 6px; }
-.log p { color: inherit; font-size: 15px; margin: 0 0 8px; }
-.log code { background: var(--page); padding: 1px 4px; border-radius: 4px; }
-.log table { width: auto; margin: 0 0 12px; }
 .scroll { overflow-x: auto; }
-img { display: block; max-width: 100%; height: auto; margin-top: 12px; }
 table { border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; width: 100%; }
 th:first-child, td:first-child { text-align: left; }
 th, td { text-align: right; padding: 4px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
@@ -72,17 +113,11 @@ th, td { text-align: right; padding: 4px 10px; border-bottom: 1px solid var(--li
     <header>
         <h1>Tichu-KI: Training</h1>
         <span id="state"></span>
-        <button id="toggle" disabled></button>
-        <button id="create">Neuer Lauf</button>
     </header>
     <div class="charts" id="agents"></div>
     <div class="charts" id="charts"></div>
     <section class="chart"><h2>Alle Läufe</h2><p>Stand der letzten Messung im Training, der stärkste zuerst.</p>
         <div class="scroll"><table id="table"></table></div></section>
-    <details><summary>Vergleich der Agenten (docs/KI-Vergleich.md)</summary>
-        <img src="KI-Vergleich.svg" alt="Punkte je Runde gegen den heuristik-agent">
-        <img src="KI-Schaetzung.svg" alt="Fehler der Schätzungen"></details>
-    <details open><summary>Protokoll: Entscheidungen zu Aufbau und Training</summary><div class="log" id="log"></div></details>
 </main>
 <script type="module">
 /**
@@ -133,11 +168,9 @@ const signed = (value) => (value > 0 ? '+' : value < 0 ? '−' : '') + number(Ma
 const million = (rounds) => `${number(rounds / 1e6, 2)} Mio.`;
 
 let runs = [];
-/** Der Lauf für den Knopf: der laufende, sonst der letzte. */
-let current = null;
 /** Name => Messwerte, für alle Läufe */
-const loaded = {};
-let progress = '';
+let loaded = {};
+let answer = '';
 
 /** Erzeugt ein Element mit Text und Attributen, für SVG mit Namensraum. */
 function element(tag, attributes = {}, text = '', svg = false) {
@@ -304,12 +337,8 @@ function drawChart(chart, nets) {
 }
 
 function draw() {
-    const run = runs.find((r) => r.name === current);
-    const toggle = $('toggle');
-    toggle.disabled = !run || run.stopping;
-    toggle.textContent = run?.running ? 'Anhalten' : 'Letzten Lauf fortsetzen';
-    $('state').textContent = !run?.running ? 'Es läuft kein Training.'
-        : run.stopping ? `${run.name} hält nach diesem Durchlauf an …` : `${run.name} rechnet.`;
+    const running = runs.filter((r) => r.running).map((r) => r.name);
+    $('state').textContent = running.length ? `${running.join(', ')} rechnet.` : 'Es läuft kein Training.';
 
     $('charts').replaceChildren();
     const nets = allNets();
@@ -353,84 +382,23 @@ function drawAgents(versions, chart) {
     return box;
 }
 
-/** Fett und Code in einer Zeile Markdown. */
-function inline(node, text) {
-    text.split(/(\*\*[^*]+\*\*|`[^`]+`)/).forEach((part) => {
-        node.append(part.startsWith('**') ? element('b', {}, part.slice(2, -2))
-            : part.startsWith('`') ? element('code', {}, part.slice(1, -1)) : part);
-    });
-    return node;
-}
-
-/** Zeigt das Protokoll; kann nur, was dort vorkommt: Überschriften, Absätze, Tabellen, Listen. */
-function drawLog(markdown) {
-    const blocks = markdown.replaceAll('\r', '').split(/\n{2,}/).slice(1);
-    $('log').replaceChildren(...blocks.map((block) => {
-        if (block.startsWith('## ')) {
-            return element('h3', {}, block.slice(3));
-        }
-        if (block.startsWith('|')) {
-            const table = element('table');
-            block.trim().split('\n').filter((line) => !/^\|[-:| ]+$/.test(line)).forEach((line, i) => {
-                const row = element('tr');
-                row.append(...line.split('|').slice(1, -1).map((cell) => inline(element(i ? 'td' : 'th'), cell.trim())));
-                table.append(row);
-            });
-            return table;
-        }
-        if (block.startsWith('- ')) {
-            const list = element('ul');
-            list.append(...block.split(/\n(?=- )/).map((item) => inline(element('li'), item.slice(2).replaceAll('\n', ' '))));
-            return list;
-        }
-        return inline(element('p'), block.replaceAll('\n', ' '));
-    }));
-}
-
-/** Holt Läufe und neue Messwerte; zeichnet nur, wenn sich etwas geändert hat. */
+/** Holt den Stand; zeichnet nur, wenn sich etwas geändert hat. */
 async function reload() {
-    const count = () => Object.values(loaded).map((list) => list.length);
-    const before = JSON.stringify([runs, current, count()]);
-    const text = await (await fetch('/api/progress')).text();
-    if (text !== progress) {
-        progress = text;
-        const { versions, log } = JSON.parse(text);
-        $('agents').replaceChildren(drawAgents(versions, { title: 'Alle Agenten: gewonnene Partien gegen den heuristik-agent', unit: ' %',
-            text: 'Ganze Partien bis 1000 Punkte, 4000 je Agent.', value: (v) => v.won }),
-        drawAgents(versions, { title: 'Alle Agenten: Punkte je Runde gegen den heuristik-agent', unit: '', sign: true,
-            text: 'Mittlerer Vorsprung je Runde.', value: (v) => [v.points, v.error] }));
-        drawLog(log);
+    const text = await (await fetch('?data')).text();
+    if (text === answer) {
+        return;
     }
-    runs = await (await fetch('/api/runs')).json();
-    current = (runs.find((r) => r.running) ?? runs[0])?.name ?? null;
-    // Fertige Läufe nur einmal laden
-    await Promise.all(runs.filter((r) => r.running || r.name === current || !loaded[r.name]).map(async ({ name }) => {
-        const known = loaded[name]?.length ?? 0;
-        const added = await (await fetch(`/api/metrics/${name}/${known}`)).json();
-        if ((loaded[name]?.length ?? 0) === known) { // sonst war ein anderer Aufruf schneller
-            loaded[name] = [...(loaded[name] ?? []), ...added];
-        }
-    }));
-    if (before !== JSON.stringify([runs, current, count()])) {
-        draw();
-    }
+    const data = JSON.parse(text);
+    answer = text;
+    runs = data.runs;
+    loaded = Object.fromEntries(runs.filter((r) => r.metrics.length).map((r) => [r.name, r.metrics]));
+    $('agents').replaceChildren(drawAgents(data.versions, { title: 'Alle Agenten: gewonnene Partien gegen den heuristik-agent',
+        unit: ' %', text: 'Ganze Partien bis 1000 Punkte, 4000 je Agent.', value: (v) => v.won }),
+    drawAgents(data.versions, { title: 'Alle Agenten: Punkte je Runde gegen den heuristik-agent', unit: '', sign: true,
+        text: 'Mittlerer Vorsprung je Runde.', value: (v) => [v.points, v.error] }));
+    draw();
 }
 
-async function post(action, name) {
-    await fetch(`/api/${action}/${name}`, { method: 'POST', headers: { 'X-Dashboard': '1' } });
-    await reload();
-}
-
-$('toggle').addEventListener('click', () => {
-    post(runs.find((r) => r.name === current).running ? 'stop' : 'start', current);
-});
-$('create').addEventListener('click', () => {
-    let n = 1;
-    while (runs.some((r) => r.name === `zero-selfplay-144k-v${n}`)) {
-        n++;
-    }
-    post('start', `zero-selfplay-144k-v${n}`);
-});
 addEventListener('resize', draw);
 
 (async function loop() {
