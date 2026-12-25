@@ -1,7 +1,7 @@
 """
 Vergleicht die Agenten miteinander: jeder gegen jeden, jede Kartenverteilung zweimal mit vertauschten Teams. Misst außerdem,
 wie gut heuristik-agent und statistik-v1-agent ihre Chancen schätzen. Schreibt data/training/comparison.json und die Diagramme
-docs/Statistik-Vergleich.svg und docs/Statistik-Schaetzung.svg. Beschrieben sind die Agenten in docs/KI-Vergleich.md, die
+docs/Statistik-Vergleich.svg und docs/Statistik-Schaetzung.svg. Beschrieben sind die Agenten in docs/NNet.md, die
 statistik-agents und die Diagramme in docs/Wahrscheinlichkeitsberechnung.md.
 
 Aufruf: python ai/training/compare.py <Lauf des Netzes> [--deals 10000] [--workers 6] [--draw]

@@ -1,5 +1,5 @@
 """
-Selbstspiel-Training (Stufe 3 aus docs/KI-Plan.md): spielen, lernen, messen, wieder von vorn.
+Selbstspiel-Training (siehe docs/NNet.md): spielen, lernen, messen, wieder von vorn.
 
 Alles zu einem Lauf liegt in data/training/<Name>/: config.json (Einstellungen), metrics.jsonl (Messwerte, zeigt
 public/dev/training.php als Diagramme), state.pt (letzter Stand zum Fortsetzen), nets/ (ältere Stände als Gegner).

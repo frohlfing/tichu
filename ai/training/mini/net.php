@@ -2,7 +2,7 @@
 
 /**
  * Mini-Netz: bewertet die Lage nach jedem erlaubten Zug, gespielt wird der beste. Alles andere (Ansagen, Schupfen,
- * Wunsch, Drache, Bomben außer der Reihe) entscheidet die KI aus agent.php. Aufbau und Ergebnisse: docs/KI-Plan.md.
+ * Wunsch, Drache, Bomben außer der Reihe) entscheidet die KI aus agent.php. Aufbau und Ergebnisse: docs/NNet.md.
  */
 
 require_once __DIR__ . '/../../../public/api/lib/agent.php';

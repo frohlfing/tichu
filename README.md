@@ -129,11 +129,11 @@ tichu/                                  # Projektroot
  │    │    ├── download.py              # Lädt Partien herunter
  │    │    ├── import.py                # Prüft sie und schreibt sie in eine SQLite-Datenbank
  │    │    └── report.py                # Zahlen zum Bestand und zur Auswahl fürs Training
- │    ├── training/                     # Training und Messung, siehe docs/KI-Plan.md
+ │    ├── training/                     # Training und Messung, siehe docs/NNet.md
  │    │    ├── agents/                  # Die Agenten: random, heuristik, statistik (v1, v2), net (v1 bis v5)
  │    │    ├── lib/                     # Spielregeln, Netz, Selbstspiel
  │    │    ├── mini/                    # Versuch: kleines Netz lernt aus Selbstspiel
- │    │    ├── compare.py               # Vergleicht alle Agenten miteinander, siehe docs/KI-Vergleich.md
+ │    │    ├── compare.py               # Vergleicht alle Agenten miteinander, siehe docs/NNet.md
  │    │    ├── config.py                # Gemeinsame Einstellungen
  │    │    ├── export.py                # Schreibt ein trainiertes Netz für PHP
  │    │    ├── measure.py               # Misst ein trainiertes Netz genau
@@ -317,9 +317,7 @@ Bomben. Es schätzt für jede Möglichkeit, mit welcher Punktdifferenz die Runde
 Gelernt hat das Netz aus Partien der Brettspielwelt und danach aus Partien gegen sich selbst. Das Training läuft in Python auf dem
 eigenen Rechner (`ai/`), nicht auf dem Webspace.
 
-- [docs/KI-Plan.md](docs/KI-Plan.md): Aufbau, Training und Einsatz
-- [docs/KI-Protokoll.md](docs/KI-Protokoll.md): jede Entscheidung zu Aufbau und Training mit Messwert
-- [docs/KI-Vergleich.md](docs/KI-Vergleich.md): alle Agenten und Netze im Vergleich
+- [docs/NNet.md](docs/NNet.md): Architektur, Training, Ergebnisse und Protokoll der Netze, Plan für die 2. Generation
 - [docs/Wahrscheinlichkeitsberechnung.md](docs/Wahrscheinlichkeitsberechnung.md): Mathematik, statistik-agents und warum genaue Wahrscheinlichkeiten nicht reichen
 - [docs/Brettspielwelt.md](docs/Brettspielwelt.md): Herkunft und Auswahl der Partien
 

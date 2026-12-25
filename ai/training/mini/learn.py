@@ -1,6 +1,6 @@
 """
 Mini-Netz trainieren: Selbstspiel in PHP, Lernen mit NumPy, Messen gegen den heuristik-agent. Aufbau und Ergebnisse stehen in
-docs/KI-Plan.md. Netze und Lagen landen in data/training/mini-8k-v1/.
+docs/NNet.md. Netze und Lagen landen in data/training/mini-8k-v1/.
 
 Aufruf: python ai/training/mini/learn.py [--rounds 5] [--play 150] [--measure 60] [--processes 9] [--php php]
         python ai/training/mini/learn.py --only-measure data/training/mini-8k-v1/n5.json

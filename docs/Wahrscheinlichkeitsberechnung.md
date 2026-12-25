@@ -202,7 +202,7 @@ Gemessen über 9999 Kartenverteilungen, jede zweimal mit vertauschten Teams, ± 
 | statistik-v2-agent        | −1,3 ± 0,9 (kein gesicherter Unterschied) |
 | behavior-selfplay-279k-v2 | +86,8 ± 1,2                               |
 
-Wie alle Agenten gegeneinander abschneiden, steht in [KI-Vergleich.md](KI-Vergleich.md).
+Wie alle Agenten gegeneinander abschneiden, steht in [NNet.md](NNet.md).
 
 ### Warum hilft das genaue Wissen nicht?
 

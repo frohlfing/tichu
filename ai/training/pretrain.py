@@ -1,5 +1,5 @@
 """
-Vortraining mit Partien der Brettspielwelt (Stufe 1 aus docs/KI-Plan.md). Das Netz lernt zweierlei zugleich:
+Vortraining mit Partien der Brettspielwelt (siehe docs/NNet.md). Das Netz lernt zweierlei zugleich:
 das Rundenergebnis vorherzusagen und den Zug des Menschen höher zu bewerten als die anderen Möglichkeiten.
 
 Danach geht es mit Selbstspiel weiter: python ai/training/train.py <neuer Name> --set start=<Name>

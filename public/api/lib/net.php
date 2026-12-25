@@ -3,7 +3,7 @@
 /**
  * Das trainierte Netz der KI: bewertet die Lage nach jeder Möglichkeit, gewählt wird die beste. Es entscheidet alles:
  * Zug, Ansagen, Schupfen, Wunsch, Drache und Bomben. Trainiert wird es mit ai/training/train.py
- * und ai/training/export.py nach netweights.php geschrieben. Aufbau: docs/KI-Plan.md.
+ * und ai/training/export.py nach netweights.php geschrieben. Aufbau: docs/NNet.md.
  *
  * Die Merkmale müssen genau denen aus ai/training/lib/features.py entsprechen (geprüft mit test_engine.py).
  */

@@ -1,6 +1,6 @@
 # Daten der Brettspielwelt
 
-Tichu-Partien des Spiele-Portals "Brettspielwelt", die Grundlage für Stufe 1 in `KI-Plan.md`.
+Tichu-Partien des Spiele-Portals "Brettspielwelt", die Grundlage für das Vortraining in `NNet.md`.
 
 | Ort                          | Inhalt                                                                      | Größe   |
 |------------------------------|-----------------------------------------------------------------------------|---------|
