@@ -6,11 +6,13 @@
  * Grundidee: Sie zerlegt ihre Hand in möglichst wenige Kombinationen und spielt daraus die, die sie sonst schlecht
  * loswird, bzw. bei vielen Punkten im Stich die, die ihn am ehesten gewinnt (Schätzwerte siehe chances.php).
  *
- * Am Tisch entscheidet stattdessen das trainierte Netz (net.php). Fehlt es, gelten die Regeln hier.
+ * Am Tisch entscheidet stattdessen das trainierte Netz (net.php), je nach Auswahl mit Probespielen (montecarlo.php). Fehlt es, gelten die
+ * Regeln hier.
  */
 
 require_once __DIR__ . '/chances.php';
 require_once __DIR__ . '/net.php';
+require_once __DIR__ . '/montecarlo.php';
 
 /**
  * Mindestchance, zuerst fertig zu werden (first_chance()), für ein kleines Tichu.
@@ -53,7 +55,9 @@ const MANY_POINTS = 40;
 function agent_action(array $game, int $player, bool $withNet = false): ?array
 {
     if ($withNet && load_net()) {
-        return net_action($game, $player);
+        return needs_trials($game, $player)
+            ? montecarlo_play($game, $player, TRIALS[select_net()], MAX_THINKING)[0]
+            : net_action($game, $player);
     }
     $action = pending_actions($game)[$player] ?? null;
     if ($action === null || $action === 'dragon') {
@@ -62,7 +66,7 @@ function agent_action(array $game, int $player, bool $withNet = false): ?array
             return ['play', $bomb];
         }
     }
-    if ($action === 'play' && !$game['finished'] && can_announce_tichu($game, $player)
+    if ($action === 'play' && can_announce_tichu($game, $player)
         && is_tichu_worth_it($game, $player, TICHU_CHANCE)) {
         return ['tichu', null];
     }
@@ -268,7 +272,7 @@ function choose_play(array $game, int $player): array
  */
 function choose_bomb(array $game, int $player): array
 {
-    foreach (playable_for($game, $player) as ['cards' => $bomb]) {
+    foreach (is_round_decided($game) ? [] : playable_for($game, $player) as ['cards' => $bomb]) {
         $rest = array_values(array_diff($game['hands'][$player], $bomb));
         $canFinish = !$rest || find_combination(build_combinations($rest), $rest);
         if (is_bomb_worth_it($game, $player, $canFinish)) {

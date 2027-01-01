@@ -4,7 +4,7 @@
  * Selbstspiel: schreibt je Entscheidung die Merkmale nach dem Zug und das Rundenergebnis (float32) in eine Datei.
  *
  * Aufruf: php ai/training/mini/selfplay.php <Sekunden> <Datei> <Anteil zufälliger Züge> [Netz]
- *         Mit Netz entscheidet es die Hälfte der Züge, die übrigen der heuristik-agent.
+ *         Mit Netz entscheidet es die Hälfte der Züge, die übrigen der heuristik-v1.
  */
 
 require_once __DIR__ . '/net.php';

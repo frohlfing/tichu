@@ -13,9 +13,6 @@ const ANGLES = [0, -90, 180, 90];
 /** Punkt außerhalb der Spielfläche je Seite, zu dem Karten fliegen. */
 const EXITS = [[540, 2010], [1170, 900], [540, -90], [-90, 900]];
 
-/** Dauer eines Flugs in Millisekunden. */
-const FLIGHT = 800;
-
 /**
  * Wartet.
  * @param {number} ms Millisekunden
@@ -29,9 +26,10 @@ export function delay(ms) {
  * Lässt Elemente gleichzeitig zu einer Seite des Tischs fliegen und entfernt sie.
  * @param {{element: HTMLElement, from: number, to: number, target?: HTMLElement}[]} flights Element, Seite, von der es
  *     kommt, Seite, zu der es fliegt, und bei Bedarf das genaue Ziel
+ * @param {number} duration Dauer in Millisekunden
  * @returns {Promise<void>}
  */
-export async function fly(flights) {
+export async function fly(flights, duration) {
     if (document.hidden) {
         for (const {element} of flights) element.remove();
         return;
@@ -54,15 +52,16 @@ export async function fly(flights) {
         return animate(element, [
             {transform: `rotate(${ANGLES[from]}deg)`},
             {transform: `translate(${end[0] - start[0]}px, ${end[1] - start[1]}px) rotate(${ANGLES[from] + turn}deg)`},
-        ], FLIGHT).then(() => element.remove());
+        ], duration).then(() => element.remove());
     }));
 }
 
 /**
  * Zeigt den Schriftzug einer Bombe.
+ * @param {number} duration Dauer in Millisekunden
  * @returns {Promise<void>}
  */
-export async function explode() {
+export async function explode(duration) {
     const text = document.createElement('div');
     text.className = 'bombtext';
     text.textContent = 'BOMBE!';
@@ -71,17 +70,18 @@ export async function explode() {
         {transform: 'translate(-50%, -50%) scale(.6)', opacity: .5},
         {transform: 'translate(-50%, -50%) scale(1)', opacity: 1, offset: .7},
         {transform: 'translate(-50%, -50%) scale(3)', opacity: 0},
-    ], 800);
+    ], duration);
     text.remove();
 }
 
 /**
  * Lässt ein Element kurz aufblinken.
  * @param {HTMLElement} element Element
+ * @param {number} duration Dauer in Millisekunden
  * @returns {Promise<void>}
  */
-export function flash(element) {
-    return animate(element, [{scale: .2}, {scale: 1.3, color: 'yellow'}, {scale: 1}], 500);
+export function flash(element, duration) {
+    return animate(element, [{scale: .2}, {scale: 1.3, color: 'yellow'}, {scale: 1}], duration);
 }
 
 /**

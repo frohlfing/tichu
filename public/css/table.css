@@ -46,10 +46,81 @@
     color: #888;
 }
 
+.bar.top button {
+    flex: none;
+}
+
+/* Die KI zieht für den Spieler. */
+#autoBtn[aria-pressed="true"] {
+    background: #5cb85c;
+}
+
+/* Knöpfe mit Symbol */
+.bar .iconbutton {
+    width: 100px;
+}
+
+.iconbutton svg {
+    display: block;
+    width: 56px;
+    margin: auto;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+#reportBtn {
+    margin: 0 auto 0 20px;
+}
+
+#autoBtn {
+    margin-left: auto;
+}
+
+#optionsBtn {
+    margin-left: 20px;
+    font-family: "Segoe UI Symbol", "Noto Sans Symbols", sans-serif;
+    font-size: 56px;
+}
+
+/* Beim Halten füllt sich der Tichu-Knopf; die Dauer setzt js/pages/table.js. */
+#tichuBtn {
+    touch-action: none;
+    background: linear-gradient(#c0392b, #c0392b) no-repeat 0 / 0 100% #5a6670;
+}
+
+#tichuBtn:disabled {
+    background: #424242;
+}
+
+#tichuBtn.holding {
+    background-size: 100% 100%;
+    transition: background-size var(--hold) linear;
+}
+
 #score {
+    position: absolute; /* in der Mitte, egal wie viele Knöpfe daneben stehen */
+    left: 50%;
+    transform: translateX(-50%);
     font-size: 52px;
     font-weight: bold;
     color: #f0f0f0;
+}
+
+/* Ein Mitspieler notiert ein Fehlverhalten der KI, das Spiel ruht. */
+#pause {
+    position: absolute;
+    top: 160px;
+    left: 40px;
+    right: 40px;
+    z-index: 45;
+    padding: 25px 30px;
+    font-size: 36px;
+    text-align: center;
+    background: #2c5d8f;
+    border-radius: 14px;
 }
 
 /* Tisch: je Spieler ein Bereich, der zu seiner Seite gedreht ist */
@@ -160,13 +231,25 @@
     height: 100px;
 }
 
-.side2 .playername {
+.playerlabel {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    line-height: 1;
+}
+
+.side2 .playerlabel {
     transform: rotate(180deg);
 }
 
 .playername.current {
     color: yellow;
     font-size: 52px;
+}
+
+.tilo {
+    margin-top: 6px;
+    font-size: 26px;
 }
 
 .tichuicon {

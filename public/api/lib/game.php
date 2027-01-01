@@ -23,11 +23,15 @@
  *   played         gespielte Karten der Runde
  *   points         Punkte aus Stichen, nach der Runde das Ergebnis samt Tichu
  *   finished       Spieler ohne Karten, in der Reihenfolge des Ausscheidens
+ *   lowest         je Spieler das Niedrigste, worauf er gepasst hat: Typ => Rang, Einzelkarten und Paare getrennt nach
+ *                  Partner (single0, pair0) und Gegner (single1, pair1)
+ *   without        je Spieler der gewünschte Rang, wenn er ihn nicht haben kann, sonst 0
+ *   moves          alle Züge der Runde für die KI, der neueste zuerst: {player, type (leer = gepasst), rank, length, leads, phoenix}
  *   log            was in der Runde für alle sichtbar geschah: {player, action, value}
  *   score          Ergebnis je Runde [Team 0, Team 1]
  *
- * Hausregeln: Das kleine Tichu gibt es erst nach dem Schupfen. Nach dem Mah Jong muss man sich etwas wünschen. Bei
- * Gleichstand ab 1000 Punkten folgt eine weitere Runde.
+ * Hausregeln: Das kleine Tichu gibt es erst nach dem Schupfen und nur, bis der Erste fertig ist. Bei Gleichstand ab 1000 Punkten folgt eine weitere Runde.
+ * Die einstellbaren Hausregeln prüft tables.php (DEFAULT_OPTIONS).
  */
 
 require_once __DIR__ . '/combinations.php';
@@ -75,6 +79,9 @@ function start_round(array $game, ?array $deck = null): array
         'played' => [],
         'points' => [0, 0, 0, 0],
         'finished' => [],
+        'lowest' => [[], [], [], []],
+        'without' => [0, 0, 0, 0],
+        'moves' => [],
         'log' => [],
         'score' => $game['score'],
     ];
@@ -109,7 +116,7 @@ function pending_actions(array $game): array
  *   schupf  string[]  Karten [an rechts, an Partner, an links]
  *   tichu   –         kleines Tichu ansagen, auch wenn man nicht am Zug ist
  *   play    string[]  Karten spielen, leer = passen; eine Bombe auch, wenn man nicht am Zug ist
- *   wish    int       gewünschter Rang (2 bis 14)
+ *   wish    int       gewünschter Rang (2 bis 14) oder 0 = kein Wunsch
  *   dragon  int       Gegner, der den Stich mit dem Drachen bekommt
  *   take    –         Stich einkassieren
  *
@@ -192,7 +199,7 @@ function give_cards(array $game, int $player, mixed $cards): array
 }
 
 /**
- * Kleines Tichu: nach dem Schupfen, solange der Spieler noch keine Karte gespielt hat.
+ * Kleines Tichu: nach dem Schupfen, solange der Spieler noch keine Karte gespielt hat und niemand fertig ist.
  * @param array $game Spielstand
  * @param int $player Spieler
  * @return array Der neue Spielstand
@@ -216,7 +223,7 @@ function announce_tichu(array $game, int $player): array
  */
 function can_announce_tichu(array $game, int $player): bool
 {
-    return $game['turn'] >= 0 && count($game['hands'][$player]) === 14 && !$game['announcements'][$player];
+    return $game['turn'] >= 0 && !$game['finished'] && count($game['hands'][$player]) === 14 && !$game['announcements'][$player];
 }
 
 /**
@@ -272,6 +279,7 @@ function play_cards(array $game, int $player, mixed $cards): array
         throw new GameException($cards === [] ? 'Passen geht gerade nicht.' : 'Diese Karten passen gerade nicht.');
     }
     $cards = $combination['cards'];
+    $game = take_notes($game, $player, $combination);
     $game['trick'][] = ['player' => $player, ...$combination];
     $game['log'][] = ['player' => $player, 'action' => 'play', 'value' => $cards];
     if (!$cards) {
@@ -307,16 +315,42 @@ function play_cards(array $game, int $player, mixed $cards): array
 }
 
 /**
+ * Hält für die KI fest, was ein Zug für alle sichtbar verrät: worauf jemand passt und welchen Rang er nicht hat; dazu der Zug selbst.
+ * @param array $game Spielstand vor dem Zug
+ * @param int $player Spieler
+ * @param array{type: string, rank: int|float, cards: string[]} $play Zug aus playable_for()
+ * @return array Der Spielstand mit den Notizen
+ */
+function take_notes(array $game, int $player, array $play): array
+{
+    $top = top_play($game);
+    $wish = $game['wish'];
+    // Mit einer einzelnen Karte des gewünschten Rangs hätte er den Wunsch erfüllen müssen; eine Bombe darf er immer werfen.
+    if ($wish && !has_rank($play['cards'], $wish) && $play['type'] !== 'bomb' && $game['phase'] === 'play' && $game['turn'] === $player
+        && (!$top || $top['type'] === 'single' && $wish > $top['rank'])) {
+        $game['without'][$player] = $wish;
+    }
+    if (!$play['cards'] && $top['type'] !== 'bomb' && $top['cards'] !== ['Dr']) {
+        $type = $top['type'] . (in_array($top['type'], ['single', 'pair'], true) ? ($top['player'] + $player) % 2 : '');
+        $game['lowest'][$player][$type] = min((int)$top['rank'], $game['lowest'][$player][$type] ?? 14);
+    }
+    $move = ['player' => $player, 'type' => $play['cards'] ? $play['type'] : '', 'rank' => (int)$play['rank'], 'length' => count($play['cards']),
+        'leads' => !$top, 'phoenix' => in_array('Ph', $play['cards'], true)];
+    $game['moves'] = [$move, ...$game['moves'] ?? []];
+    return $game;
+}
+
+/**
  * Wunsch nach dem Mah Jong.
  * @param array $game Spielstand
  * @param int $player Spieler
- * @param mixed $rank Gewünschter Rang
+ * @param mixed $rank Gewünschter Rang, 0 = kein Wunsch
  * @return array Der neue Spielstand
  * @throws GameException wenn es kein Rang von 2 bis As ist
  */
 function make_wish(array $game, int $player, mixed $rank): array
 {
-    if (!is_int($rank) || $rank < 2 || $rank > 14) {
+    if (!is_int($rank) || $rank < 0 || $rank === 1 || $rank > 14) {
         throw new GameException('Wünschen kann man sich 2 bis As.');
     }
     $game['wish'] = $rank;

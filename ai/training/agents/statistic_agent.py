@@ -1,8 +1,8 @@
 """
-statistik-v1-agent und statistik-v2-agent: spielen nach den Regeln des heuristik-agent, kennen aber die exakten
+statistik-v1 und statistik-v2: spielen nach den Regeln des heuristik-v1, kennen aber die exakten
 Wahrscheinlichkeiten. Rechenweg und Ergebnis stehen in docs/Wahrscheinlichkeitsberechnung.md.
 
-Nur das Ausspielen ist anders; alles übrige entscheidet der heuristik-agent.
+Nur das Ausspielen ist anders; alles übrige entscheidet der heuristik-v1.
 """
 
 import numpy as np

@@ -11,8 +11,8 @@
 define('DATA_DIR', sys_get_temp_dir() . '/tichu-tabletest-' . getmypid());
 mkdir(DATA_DIR);
 register_shutdown_function(function () {
-    array_map(unlink(...), glob(DATA_DIR . '/tables/*.json'));
-    @rmdir(DATA_DIR . '/tables');
+    array_map(unlink(...), glob(DATA_DIR . '/*/*.json*'));
+    array_map(rmdir(...), glob(DATA_DIR . '/*'));
     rmdir(DATA_DIR);
 });
 
@@ -56,6 +56,29 @@ function sit(string $table, string $name, float $now, string $session = ''): arr
 function states(array $table): string
 {
     return implode(' ', array_map(fn($player) => $player['state'] ?? 'free', $table['seats']));
+}
+
+/**
+ * Liest die Aufzeichnungen.
+ * @param string $file rounds oder reports
+ * @return array[] Einträge
+ */
+function records(string $file): array
+{
+    return array_map(fn($line) => json_decode($line, true), @file(RECORDS_DIR . "/$file.jsonl") ?: []);
+}
+
+/**
+ * Spielt eine aufgezeichnete Runde nach.
+ * @param array $entry Eintrag
+ * @param int[][] $score Ergebnisse der Runden davor
+ * @return array Der Spielstand danach
+ */
+function replay_record(array $entry, array $score): array
+{
+    $deck = array_merge(...array_map(fn($deal) => array_merge(...$deal), $entry['deals']));
+    return array_reduce($entry['actions'], fn($game, $step) => apply_action($game, $step['player'], $step['action'],
+        $step['value']), start_round(['score' => $score], $deck));
 }
 
 // Vor der Partie
@@ -132,6 +155,193 @@ check('Doppeltes Passen', 'GameException: Das Spiel ist schon weiter.',
     refusal(fn() => act('Doppelt', $sessions[1], 'play', [], 1, $now)));
 check('Doppelt gesendete Karte', 'GameException: Diese Karten passen gerade nicht.',
     refusal(fn() => act('Doppelt', $sessions[0], 'play', ['S9'], 0, $now)));
+
+// Einstellungen
+[, $anna] = sit('Optionen', 'Anna', $now);
+$set = fn($session, $changes) => act('Optionen', $session, 'options', $changes, null, $now)[0]['options'];
+check('Standard', DEFAULT_OPTIONS, read_table('Optionen')['options']);
+foreach ([null, 5, ['foo' => true], ['forceWish' => 1], ['times' => 3], ['times' => ['think' => -1]],
+    ['times' => ['think' => '1']], ['net' => true], ['net' => '../net'], ['net' => 'gibt-es-nicht'], ['times' => ['foo' => 1]], ['times' => ['take' => MAX_TIME + 1]]] as $bad) {
+    check('Einstellung ' . json_encode($bad), 'GameException', strstr(refusal(fn() => $set($anna, $bad)), ':', true));
+}
+check('Zeit ändern', ['think' => 0.2] + DEFAULT_OPTIONS['times'], $set($anna, ['times' => ['think' => 0.2]])['times']);
+check('Nur der Gastgeber', 'GameException: Das darf nur der Gastgeber.', (function () use ($set, $now) {
+    [, $ben] = sit('Optionen', 'Ben', $now);
+    $refusal = refusal(fn() => $set($ben, ['forceWish' => false]));
+    act('Optionen', $ben, 'leave', null, null, $now);
+    return $refusal;
+})());
+act('Optionen', $anna, 'start', null, null, $now);
+$set($anna, ['openHands' => true]);
+$view = table_view(read_table('Optionen'), 0);
+check('Offene Handkarten', read_table('Optionen')['game']['hands'], $view['game']['hands']);
+check('Ohne die Karten, die noch keiner gesehen hat', [8, 8, 8, 8], array_map(count(...), $view['game']['hands']));
+[, $ben] = sit('Optionen', 'Ben', $now);
+check('Auch der zweite Mensch sieht alle Karten', read_table('Optionen')['game']['hands'],
+    table_view(read_table('Optionen'), 1)['game']['hands']);
+$set($anna, ['openHands' => false]);
+check('Wieder verdeckt', null, table_view(read_table('Optionen'), 0)['game']['hands']);
+
+// Auswahl der KI
+[, $carla] = sit('KI-Wahl', 'Carla', $now);
+act('KI-Wahl', $carla, 'start', null, null, $now);
+foreach (net_names() as $i => $name) {
+    check("KI $name", $name, act('KI-Wahl', $carla, 'options', ['net' => $name], null, $now)[0]['options']['net']);
+    run_step('KI-Wahl', $now + 60 * ($i + 1));
+    check("$name entscheidet", [$name, true], [select_net(), (bool)load_net()]);
+}
+// Der Probespieler rechnet ohne Sperre; was er sich überlegt hat, gilt nur, wenn sich am Tisch nichts geändert hat
+update_table('KI-Wahl', $now, function (array $table) {
+    $game = start_round(new_game());
+    while ($game['phase'] === 'schupf') {
+        $player = array_key_first(pending_actions($game));
+        $game = apply_action($game, $player, ...net_action($game, $player));
+    }
+    $table['options']['net'] = 'tichu-316k-v3';
+    $table['seats'][0]['auto'] = true;
+    return [...$table, 'game' => $game];
+});
+$table = read_table('KI-Wahl');
+check('Probespieler ist gefragt', $table['game']['turn'], find_thinker($table));
+check('Ein schnelles Netz rechnet nicht voraus', null, find_thinker(array_replace_recursive($table, ['options' => ['net' => DEFAULT_NET]])));
+$human = array_replace_recursive($table, ['seats' => [0 => ['auto' => false, 'state' => 'here']], 'game' => ['turn' => 0]]);
+check('Für einen Menschen rechnet niemand', null, find_thinker($human));
+$before = count($table['game']['log']);
+$table = run_step('KI-Wahl', $table['nextAt'] + 1);
+check('Probespieler zieht', [$before + 1, true], [count($table['game']['log']), $table['nextAt'] > 0]);
+check('Gespeichert', $table['game'], read_table('KI-Wahl')['game']);
+
+check('Netz fehlt', DEFAULT_NET, with_defaults(['options' => ['net' => 'gibt-es-nicht']])['options']['net']);
+
+// Einstellbare Hausregeln
+$move = fn($session, $action, $value = null) => act('Optionen', $session, $action, $value,
+    table_view(read_table('Optionen'), 0)['game']['move'], $now);
+$prepare = fn($changes) => update_table('Optionen', $now, fn($table) => [...$table, 'game' => [...$table['game'], ...$changes]]);
+$prepare(['announcements' => [0, 0, 2, 0]]);
+$set($anna, ['blockTichu' => true]);
+check('Großes Tichu blockiert', 'GameException: Dein Partner hat schon Tichu angesagt.',
+    refusal(fn() => $move($anna, 'grand', true)));
+check('Ohne Ansage geht es weiter', 14, count($move($anna, 'grand', false)[0]['game']['hands'][0]));
+$prepare(['phase' => 'wish', 'turn' => 0, 'stock' => [[], [], [], []],
+    'trick' => [['player' => 0, 'type' => 'single', 'rank' => 1, 'cards' => ['Ma']]]]);
+check('Kleines Tichu blockiert', 'GameException: Dein Partner hat schon Tichu angesagt.',
+    refusal(fn() => $move($anna, 'tichu')));
+$set($anna, ['blockTichu' => false]);
+check('Kleines Tichu erlaubt', 1, $move($anna, 'tichu')[0]['game']['announcements'][0]);
+check('Wunsch erzwungen', 'GameException: Du musst dir etwas wünschen.', refusal(fn() => $move($anna, 'wish', 0)));
+$set($anna, ['forceWish' => false]);
+check('Wunsch freigestellt', 'play', $move($anna, 'wish', 0)[0]['game']['phase']);
+
+// Automatik: Anna ist anwesend, trotzdem zieht die KI für sie, bis sie es ausschaltet.
+$prepare(['phase' => 'play', 'turn' => 0, 'trick' => [], 'hands' => [['S9', 'S2'], ['S3', 'B2'], ['SK', 'G2'], ['S4', 'R2']]]);
+check('Ohne Automatik wartet der Tisch', 0, count(run_step('Optionen', $now + 5)['game']['trick']));
+$move($anna, 'auto', true);
+[$table] = visit_table('Optionen', $anna, $now + 5);
+check('Automatik zieht', ['here', 1], [$table['seats'][0]['state'], count(run_step('Optionen', $now + 10)['game']['trick'])]);
+$prepare(['turn' => 0, 'trick' => []]);
+$move($anna, 'auto', false);
+check('Automatik aus', 0, count(run_step('Optionen', $now + 10)['game']['trick']));
+
+// Fehlverhalten notieren: So lange ruht das Spiel.
+[, $anna] = sit('Meldung', 'Anna', $now);
+[, $ben] = sit('Meldung', 'Ben', $now);
+$report = fn($session, $value, $at = 0) => act('Meldung', $session, 'report', $value, 1000, $now + $at)[0];
+check('Erst ab der Partie', 'GameException: Die Partie hat noch nicht begonnen.', refusal(fn() => $report($anna, true)));
+act('Meldung', $anna, 'start', null, null, $now);
+check('Wer notiert', 0, table_view($report($anna, true), 1)['reporter']);
+$game = read_table('Meldung')['game'];
+foreach ([5, 10, 15] as $seconds) {
+    visit_table('Meldung', $anna, $now + $seconds);
+    visit_table('Meldung', $ben, $now + $seconds);
+    run_step('Meldung', $now + $seconds);
+}
+check('Das Spiel ruht', $game, read_table('Meldung')['game']);
+check('Auch für Menschen', 'GameException: Das Spiel ruht, bis die Meldung geschrieben ist.',
+    refusal(fn() => act('Meldung', $ben, 'grand', false, 0, $now + 15)));
+check('Nur einer zurzeit', 'GameException: Anna notiert gerade etwas.', refusal(fn() => $report($ben, true, 15)));
+foreach ([null, 5, 'x', [], ['text' => ' '], ['text' => ['x']], ['text' => 'x', 'about' => 4],
+    ['text' => str_repeat('x', MAX_REPORT_LENGTH + 1)]] as $bad) {
+    check('Meldung ' . substr(json_encode($bad), 0, 40), 'GameException', strstr(refusal(fn() => $report($anna, $bad, 15)), ':', true));
+}
+check('Danach geht es weiter', null, $report($anna, ['about' => 2, 'text' => ' Erst die Dame, dann das Ass. '], 15)['reporter']);
+$entry = records('reports')[0];
+check('Gespeichert', ['Erst die Dame, dann das Ass.', 0, 2, 'Anna', true], [$entry['text'], $entry['from'], $entry['about'],
+    $entry['seats'][0]['name'], $entry['net'] !== '']);
+check('Situation nachgespielt', $game, replay_record($entry, []));
+check('Ohne Session', false, str_contains(json_encode($entry), $anna));
+check('Die KI spielt wieder', true, run_step('Meldung', $now + 18)['game'] !== $game);
+$report($ben, true, 18);
+visit_table('Meldung', $anna, $now + 30);
+check('Noch wartet das Spiel', 1, read_table('Meldung')['reporter']);
+visit_table('Meldung', $anna, $now + 40);
+check('Wer verschwindet, hält niemanden auf', null, read_table('Meldung')['reporter']);
+check('Verspätet kommt die Meldung trotzdem an', 2, (function () use ($report, $ben) {
+    $report($ben, ['text' => 'Zu spät'], 41);
+    return count(records('reports'));
+})());
+$report($anna, true, 42);
+check('Abgebrochen', [null, 2], [$report($anna, false, 42)['reporter'], count(records('reports'))]);
+
+// Tilo: Wertung der Partien
+$near = fn(float $expected, float $actual) => abs($expected - $actual) < 0.05;
+check('Tilo der KI', [50, 57, 60], array_map(fn($net) => rating_view('', $net, [])['tilo'], array_keys(NET_WINS)));
+check('Neuer Spieler', ['tilo' => 40, 'level' => 'Durchschnittsspieler', 'provisional' => true], rating_view('Neu', DEFAULT_NET, []));
+check('Jede KI am Tisch ist gemessen', [], array_diff(net_names(), array_keys(NET_WINS)));
+check('Stufen', ['Zufall', 'Neuling', 'Anfänger', 'Hobbyspieler', 'Durchschnittsspieler', 'Großmeister', 'Großmeister'],
+    array_map(tilo_level(...), [4.4, 4.6, 10, 39.4, 39.6, 80, 99]));
+$human = fn(float $tilo, int $games = 0) => ['name' => 'X', 'strength' => log($tilo / (100 - $tilo)), 'games' => $games, 'wins' => 0, 'fixed' => false];
+$agent = ['strength' => 0.0, 'games' => 0, 'wins' => 0, 'fixed' => true];
+$rated = rate_game([$human(50), $agent, $agent, $agent], 0);
+check('Sieg unter Gleichen', [true, 1, 1], [$near(0.5 * 0.1439, $rated[0]['strength']), $rated[0]['games'], $rated[0]['wins']]);
+check('Die KI bleibt gleich', [$agent, $agent, $agent], array_slice($rated, 1));
+$rated = rate_game([$human(40), $human(60), $human(40), $human(60)], 1);
+check('Erwarteter Sieg ändert wenig', [true, true], [$near(log(1.5) + 0.1439 * (1 - 1 / (1 + exp(-2 * log(1.5)))), $rated[1]['strength']),
+    abs($rated[0]['strength'] + log(1.5)) < 0.1439 / 2]);
+check('Was einer gewinnt, verliert der andere', true, abs(array_sum(array_column($rated, 'strength'))) < 1e-9);
+check('Mit Erfahrung kleinere Schritte', true, rating_step(500) < rating_step(50) && rating_step(50) < rating_step(0));
+// Viele Partien gegen die KI: Wer wirklich 70 Tilo stark ist, landet dort.
+mt_srand(1);
+$player = $human(40);
+$tilos = [];
+for ($i = 1; $i <= 6000; $i++) {
+    $chance = 1 / (1 + exp(-log(7 / 3) / 2));
+    $player = rate_game([$player, $agent, $agent, $agent], mt_rand() / mt_getrandmax() < $chance ? 0 : 1)[0];
+    if ($i > 2000) {
+        $tilos[] = strength_to_tilo($player['strength']);
+    }
+}
+check('Die Zahl findet die wahre Stärke', true, abs(array_sum($tilos) / count($tilos) - 70) < 3);
+
+/**
+ * Beendet eine Partie mit den angegebenen Entscheidungen.
+ * @param array[] $deciders Je Platz, wer wie oft entschieden hat
+ * @param bool $isOpen Ob die Karten offen lagen
+ * @return array Ergebnis der Wertung
+ */
+$rate = fn(array $deciders, bool $isOpen = false) => finish_rating(['name' => 'Wertung', 'seats' => [['name' => 'Emil'], ['name' => '7'], null, null],
+    'game' => ['score' => [[1000, 200]]], 'rating' => ['deciders' => $deciders, 'isOpen' => $isOpen, 'result' => null]], $now);
+$net = ['#tichu-316k-v1' => 40];
+$result = $rate([['emil' => 30, '#tichu-316k-v1' => 10], ['7' => 40], $net, $net]);
+check('Gewertet', ['', 'Emil', true, '7', true, null, null], [$result['reason'], $result['changes'][0]['name'],
+    $result['changes'][0]['after'] > 40.001, $result['changes'][1]['name'], $result['changes'][1]['after'] < 39.999, ...array_slice($result['changes'], 2)]);
+check('Gespeichert', [1, 1, 0], [read_ratings()['emil']['games'], read_ratings()['emil']['wins'], read_ratings()['7']['wins']]);
+check('Aufgezeichnet', ['emil', '7', '#tichu-316k-v1', '#tichu-316k-v1'], records('games')[0]['players']);
+check('Überwiegend Automatik', [null, true], (function () use ($rate, $net) {
+    $changes = $rate([['emil' => 10, '#tichu-316k-v1' => 30], ['7' => 40], $net, $net])['changes'];
+    return [$changes[0], $changes[1] !== null];
+})());
+check('Nur KI', 'Kein Mensch hat überwiegend selbst gespielt.', $rate([$net, $net, $net, $net])['reason']);
+check('Offene Karten', 'Die Handkarten lagen offen.', $rate([['emil' => 40], ['7' => 40], $net, $net], true)['reason']);
+check('Unbekannte KI', 'Die Stärke dieser KI ist nicht gemessen.', $rate([['emil' => 40], ['#neu' => 40], $net, $net])['reason']);
+check('Ungewertetes ändert nichts', [1, 2], [read_ratings()['emil']['games'], read_ratings()['7']['games']]);
+[, $fred] = sit('Spicken', 'Fred', $now);
+act('Spicken', $fred, 'start', null, null, $now);
+act('Spicken', $fred, 'options', ['openHands' => true], null, $now);
+check('Kurz offen gelegt', true, act('Spicken', $fred, 'options', ['openHands' => false], null, $now)[0]['rating']['isOpen']);
+check('Neue Partie, neues Spiel', false, (function () use ($fred, $now) {
+    update_table('Spicken', $now, fn($table) => [...$table, 'game' => ['phase' => 'gameover'] + $table['game']]);
+    return act('Spicken', $fred, 'start', null, null, $now)[0]['rating']['isOpen'];
+})());
 
 // Ganze Partien im Zeitraffer
 $counts = ['Partien' => 0, 'Züge' => 0, 'Ausfälle' => 0, 'Abgänge' => 0, 'Rückkehrer' => 0, 'KI-Züge' => 0];
@@ -215,7 +425,18 @@ for ($number = 1; $number <= (int)($argv[1] ?? 2); $number++) {
         unset($client);
     }
     $counts['Partien']++;
-    check('Partie zu Ende', 'gameover', read_table("Partie $number")['game']['phase']);
+    $game = read_table("Partie $number")['game'];
+    check('Partie zu Ende', 'gameover', $game['phase']);
+    $rated = read_table("Partie $number")['rating']['result'];
+    $entries = array_filter(records('games'), fn($entry) => $entry['table'] === "Partie $number");
+    check('Partie gewertet oder begründet', [$rated['reason'] === '' ? 1 : 0, $rated['reason'] === ''],
+        [count($entries), (bool)array_filter($rated['changes'])]);
+    $rounds = array_values(array_filter(records('rounds'), fn($entry) => $entry['table'] === "Partie $number"));
+    check('Jede Runde gespeichert', count($game['score']) - 1, count($rounds));
+    foreach ($rounds as $i => $entry) {
+        check('Runde nachgespielt', array_slice($game['score'], 0, $i + 2),
+            replay_record($entry, array_slice($game['score'], 0, $i + 1))['score']);
+    }
 }
 
 finish(implode(', ', array_map(fn($name, $count) => "$count $name", array_keys($counts), $counts)));

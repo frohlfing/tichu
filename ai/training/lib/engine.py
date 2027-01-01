@@ -26,7 +26,12 @@ TRICK_POINTS, WISHED, POINTS = 31, 32, 33
 FINISHED, ORDER = 37, 38                     # Zahl der fertigen Spieler, dann die ersten drei
 PLAYED_BY, PASSED = 41, 45                   # gespielte Karten je Spieler; hat auf die oberste Kombination gepasst
 SCORE = 49                                   # Ergebnis der Runde: Team 0, Team 1
-SIZE = 51
+LOWEST = 51                                  # 4 x 8 Ränge (nicht verdoppelt): das Niedrigste, worauf jeder gepasst hat, 0 = nichts;
+                                             # Einzelkarte vom Partner, vom Gegner, Paar vom Partner, vom Gegner, Drilling, Straße, Treppe, Full House
+WITHOUT = 83                                 # je Spieler der gewünschte Rang, wenn er ihn nicht haben kann, sonst 0
+MOVES, MOVE_COUNT = 87, 100                  # die Züge der Runde, der neueste zuerst, siehe _log_move(); 0 = keiner
+TOTAL = 187                                  # Stand der Partie vor der Runde: Team 0, Team 1
+SIZE = 189
 
 CARD_RANKS = np.array([0, 1] + [r for r in range(2, 15) for _ in range(4)] + [15, 16], np.int64)
 CARD_POINTS = np.array([{5: 5, 10: 10, 13: 10, 15: 25, 16: -25}.get(int(r), 0) for r in CARD_RANKS], np.int64)
@@ -80,6 +85,19 @@ def has_bomb(hand):
         if x & (x >> 4) & (x >> 8) & (x >> 12) & (x >> 16):
             return True
     return False
+
+
+@njit(cache=True)
+def best_flush(cards):
+    """Längste, bei gleicher Länge höchste Farbbombe als 16 x Länge + höchster Rang; 0 = keine."""
+    best = 0
+    for s in range(4):
+        run = 0
+        for r in range(2, 15):
+            run = run + 1 if cards & bit(2 + 4 * (r - 2) + s) else 0
+            if run >= 5:
+                best = max(best, 16 * run + r)
+    return best
 
 
 @njit(cache=True)
@@ -292,8 +310,8 @@ def mark_playable(work, n, s):
 
 @njit(cache=True)
 def start_round(s, deck):
-    """Teilt aus: je Spieler 14 Karten hintereinander, die ersten acht sofort."""
-    s[:] = 0
+    """Teilt aus: je Spieler 14 Karten hintereinander, die ersten acht sofort. Der Stand der Partie bleibt."""
+    s[:TOTAL] = 0
     s[TURN] = -1
     s[GIVEN:GIVEN + 12] = -1
     s[TYPE] = PASS
@@ -396,8 +414,42 @@ def _finish_round(s):
 
 
 @njit(cache=True)
+def _take_notes(s, player, cards, kind):
+    """Hält fest, was der Zug für alle sichtbar verrät, bevor er gespielt wird: worauf jemand passt und welchen Rang er nicht hat."""
+    top, wish = s[TYPE], s[WISHED]
+    # Mit einer einzelnen Karte des gewünschten Rangs hätte er den Wunsch erfüllen müssen; eine Bombe darf er immer werfen.
+    if (wish and not cards & RANK_MASKS[wish] and not (cards and kind == BOMB) and player == s[TURN] and s[PHASE] == PLAY
+            and (top == PASS or top == SINGLE and 2 * wish > s[RANK])):
+        s[WITHOUT + player] = wish
+    if cards or top == BOMB or s[CARDS] == DRAGON_CARD:
+        return
+    rival = (s[OWNER] - player) % 2
+    field = LOWEST + 8 * player + (rival if top == SINGLE else 2 + rival if top == PAIR else 4 if top == TRIPLE
+                                   else 5 if top == STREET else 6 if top == STAIR else 7)
+    if not s[field] or s[RANK] // 2 < s[field]:
+        s[field] = s[RANK] // 2
+
+
+@njit(cache=True)
+def _log_move(s, player, cards, kind, length, rank):
+    """
+    Schreibt den Zug vorn in die Liste der Züge, bevor er gespielt wird. Eine Zahl je Zug, von hinten: Spieler (2 Bits), Typ (3, PASS = gepasst),
+    ob er den Stich eröffnet, ob der Phönix dabei ist, Länge (4), Rang (5, nicht verdoppelt), zuletzt eine 1.
+    """
+    for i in range(MOVES + MOVE_COUNT - 1, MOVES, -1):
+        s[i] = s[i - 1]
+    if cards:
+        s[MOVES] = (player | kind << 2 | (s[TYPE] == PASS) << 5 | (cards & PHOENIX != 0) << 6 | length << 7
+                    | played_rank(s, cards, rank) // 2 << 11 | 1 << 16)
+    else:
+        s[MOVES] = player | PASS << 2 | 1 << 16
+
+
+@njit(cache=True)
 def play_cards(s, player, cards, kind, length, rank):
     """Spielt eine erlaubte Kombination (rank wie aus build_combinations()) oder passt mit cards = 0."""
+    _take_notes(s, player, cards, kind)
+    _log_move(s, player, cards, kind, length, rank)
     if not cards:
         s[PASSED + player] = 1
         _next_turn(s)

@@ -1,8 +1,8 @@
 """
 Vergleicht die Agenten miteinander: jeder gegen jeden, jede Kartenverteilung zweimal mit vertauschten Teams. Misst außerdem,
-wie gut heuristik-agent und statistik-v1-agent ihre Chancen schätzen. Schreibt data/training/comparison.json und die Diagramme
+wie gut heuristik-v1 und statistik-v1 ihre Chancen schätzen. Schreibt data/training/comparison.json und die Diagramme
 docs/Statistik-Vergleich.svg und docs/Statistik-Schaetzung.svg. Beschrieben sind die Agenten in docs/NNet.md, die
-statistik-agents und die Diagramme in docs/Wahrscheinlichkeitsberechnung.md.
+statistik-v1 und -v2 und die Diagramme in docs/Wahrscheinlichkeitsberechnung.md.
 
 Aufruf: python ai/training/compare.py <Lauf des Netzes> [--deals 10000] [--workers 6] [--draw]
 """
@@ -20,12 +20,8 @@ import config
 from agents import heuristic_agent, statistic_agent
 from lib import engine as e
 from lib.hands import NAMES, has_combination, has_flush
-from lib.play import HEURISTIC, RANDOM, STATISTIC_V1, STATISTIC_V2, duel
-from measure import load
-
-PLAYERS = {"random-agent": RANDOM, "statistik-v1-agent": STATISTIC_V1, "statistik-v2-agent": STATISTIC_V2,
-           "heuristik-agent": HEURISTIC}
-"""Die Agenten ohne Netz und ihre Nummer in lib/play.py."""
+from lib.play import duel, full_agent
+from measure import AGENTS, load
 
 RESULT = Path(config.DATA_PATH, "training", "comparison.json")
 """Ergebnis des letzten Vergleichs."""
@@ -42,7 +38,7 @@ text { font: 14px system-ui, sans-serif; fill: #191919; } .muted { fill: #666666
 </style>"""
 
 
-def play_all(name: str, net: tuple, whole: bool, deals: int, workers: int) -> dict:
+def play_all(name: str, net: tuple, row: np.ndarray, deals: int, workers: int) -> dict:
     """
     Lässt jeden Agenten gegen jeden spielen.
 
@@ -50,10 +46,11 @@ def play_all(name: str, net: tuple, whole: bool, deals: int, workers: int) -> di
     :return: "A gegen B" => [Punkte je Runde aus Sicht von A, Standardfehler].
     """
     result = {}
+    players = {agent: full_agent(number) for agent, number in AGENTS.items()} | {name: row}
     with ThreadPoolExecutor(workers) as pool:
-        for (a, number_a), (b, number_b) in itertools.combinations([*PLAYERS.items(), (name, 0)], 2):
-            jobs = [pool.submit(duel, deals // workers, random.getrandbits(31), (net, net), number_a, number_b,
-                                np.array([whole, whole])) for _ in range(workers)]
+        for (a, row_a), (b, row_b) in itertools.combinations(players.items(), 2):
+            jobs = [pool.submit(duel, deals // workers, random.getrandbits(31), (net, net), row_a, row_b)
+                    for _ in range(workers)]
             points = np.concatenate([job.result()[0] for job in jobs])
             result[f"{a} gegen {b}"] = [round(points.mean(), 2), round(points.std() / len(points) ** 0.5, 2)]
             print(f"{a} gegen {b}: {points.mean():+.1f} ± {points.std() / len(points) ** 0.5:.1f}", flush=True)
@@ -65,7 +62,7 @@ def measure_errors(positions: int, samples: int) -> dict:
     Prüft die Schätzungen: verteilt die verdeckten Karten immer wieder neu und zählt, wie oft ein Mitspieler wirklich
     überstechen kann.
 
-    :return: Typ => [mittlerer Fehler des heuristik-agent, des statistik-v1-agent, Zahl der Kombinationen], in Prozentpunkten.
+    :return: Typ => [mittlerer Fehler des heuristik-v1, des statistik-v1, Zahl der Kombinationen], in Prozentpunkten.
     """
     work, s, errors = e.new_workspace(), np.zeros(e.SIZE, np.int64), {}
     while positions:
@@ -126,10 +123,10 @@ def number(value: float) -> str:
 
 
 def draw_points(name: str, result: dict) -> str:
-    """Balken: Punkte je Runde gegen den heuristik-agent, mit 95-%-Bereich."""
-    base = "heuristik-agent"
+    """Balken: Punkte je Runde gegen den heuristik-v1, mit 95-%-Bereich."""
+    base = "heuristik-v1"
     rows = []
-    for name in (*PLAYERS, name):
+    for name in (*AGENTS, name):
         points, error = result.get(f"{name} gegen {base}") or result.get(f"{base} gegen {name}") or (0, 0)
         rows.append((name, points if f"{name} gegen {base}" in result else -points, 1.96 * error))
     low, high = min(row[1] for row in rows), max(row[1] for row in rows)
@@ -139,7 +136,7 @@ def draw_points(name: str, result: dict) -> str:
         return left + (value - low) / (high - low) * (right - left)
 
     parts = ['<text x="20" y="28" font-weight="600">Statistik-KI: Spielt sie mit genauen Wahrscheinlichkeiten besser?</text>',
-             '<text x="20" y="50" class="muted">Punkte je Runde gegen den heuristik-agent. Rechts der Linie besser, links '
+             '<text x="20" y="50" class="muted">Punkte je Runde gegen den heuristik-v1. Rechts der Linie besser, links '
              'schlechter. Strich: 95-%-Bereich.</text>']
     for i, (name, points, error) in enumerate(rows):
         y = top + 34 * i
@@ -152,7 +149,7 @@ def draw_points(name: str, result: dict) -> str:
         end = max(x(points + error), x(0)) + 8
         parts.append(f'<text x="{end:.1f}" y="{y + 15}">{label}</text>')
     parts.append(f'<path class="line" d="M{x(0):.1f} {top - 6}V{top + 34 * len(rows) - 8}"/>')
-    return _svg(800, top + 34 * len(rows) + 8, "Statistik-KI: Punkte je Runde gegen den heuristik-agent", parts)
+    return _svg(800, top + 34 * len(rows) + 8, "Statistik-KI: Punkte je Runde gegen den heuristik-v1", parts)
 
 
 def draw_errors(errors: dict) -> str:
@@ -162,8 +159,8 @@ def draw_errors(errors: dict) -> str:
     parts = ['<text x="20" y="28" font-weight="600">Statistik-KI: Wie genau schätzt sie, ob mich jemand überstechen kann?</text>',
              '<text x="20" y="50" class="muted">Mittlerer Abstand zur wahren Wahrscheinlichkeit in Prozentpunkten. '
              'Kürzer ist besser.</text>',
-             '<rect class="b" x="20" y="64" width="12" height="12" rx="2"/><text x="38" y="75" class="muted">heuristik-agent</text>',
-             '<rect class="a" x="140" y="64" width="12" height="12" rx="2"/><text x="158" y="75" class="muted">statistik-v1-agent</text>']
+             '<rect class="b" x="20" y="64" width="12" height="12" rx="2"/><text x="38" y="75" class="muted">heuristik-v1</text>',
+             '<rect class="a" x="140" y="64" width="12" height="12" rx="2"/><text x="158" y="75" class="muted">statistik-v1</text>']
     for i, (name, (rule, table, _)) in enumerate(errors.items()):
         y = top + 44 * i
         parts.append(f'<text x="20" y="{y + 21}">{name}</text>')
@@ -195,9 +192,9 @@ def main() -> None:
     if not args.draw:
         if not args.name:
             parser.error("Lauf des Netzes fehlt")
-        net, whole = load(args.name)
+        net, row = load(args.name)
         errors = measure_errors(400, 200)
-        points = play_all(args.name, net, whole, args.deals, args.workers)
+        points = play_all(args.name, net, row, args.deals, args.workers)
         RESULT.write_text(json.dumps({"net": args.name, "deals": args.deals, "points": points, "errors": errors},
                                      ensure_ascii=False, indent=2), encoding="utf-8")
     result = json.loads(RESULT.read_text(encoding="utf-8"))

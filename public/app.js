@@ -3,10 +3,11 @@
  * die Verbindung gestört ist.
  */
 
+import {openLeave} from './js/dialogs/leave.js';
 import {connect, disconnect, initConnection, leave, savedSeat} from './js/lib/connection.js';
 import {setKeepAwake} from './js/lib/wakelock.js';
 import {preloadCards} from './js/ui/cards.js';
-import {openOverlay, showToast} from './js/ui/overlay.js';
+import {showToast} from './js/ui/overlay.js';
 import {showLobby} from './js/pages/lobby.js';
 import {showLogin} from './js/pages/login.js';
 import {resetGame, showGame} from './js/pages/table.js';
@@ -59,15 +60,10 @@ document.getElementById('cancelBtn').addEventListener('click', () => {
     backToLogin();
 });
 document.getElementById('leaveBtn').addEventListener('click', () => {
-    openOverlay('leave', 'Tisch verlassen?', ['Die KI spielt für dich weiter. Mit demselben Namen kommst du zurück.'], [
-        {
-            label: 'Ja', onClick: () => {
-                leave();
-                backToLogin();
-            },
-        },
-        {label: 'Nein', onClick: showAgain},
-    ]);
+    openLeave(() => {
+        leave();
+        backToLogin();
+    }, showAgain);
 });
 
 fitWindow();

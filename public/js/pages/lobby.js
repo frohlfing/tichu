@@ -3,6 +3,7 @@
  */
 
 import {act, leave} from '../lib/connection.js';
+import {formatRating} from '../lib/score.js';
 import {showToast} from '../ui/overlay.js';
 
 /** @typedef {import('../lib/api.js').Table} Table */
@@ -48,6 +49,7 @@ export function showLobby(table) {
         label.textContent = seat.name || 'KI';
         small.textContent = role + (seatOf(side) === table.host ? ', Gastgeber' : '')
             + (seat.state === 'away' ? ', nicht verbunden' : '');
+        if (seat.rating) small.append(document.createElement('br'), formatRating(seat.rating));
         label.append(small);
         item.append(label);
         if (isHost && side > 0) {

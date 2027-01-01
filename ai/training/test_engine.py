@@ -2,7 +2,7 @@
 Vergleicht lib/ mit den Regeln und der KI in PHP: jede Entscheidung, jede Zahl erlaubter Züge, jedes Ergebnis, die Merkmale
 und die Wahl des Netzes.
 
-Aufruf: python ai/training/test_engine.py [--php php] [--seconds 20] [--processes 6]
+Aufruf: python ai/training/test_engine.py [--php php] [--seconds 20] [--processes 6] [--net tichu-316k-v1]
 """
 
 import argparse
@@ -15,7 +15,7 @@ import numpy as np
 
 from agents import heuristic_agent, net_agent
 from lib import engine as e
-from lib.features import FEATURES, write_features
+from lib.features import AT_MOVES, AT_NOTES, FEATURES, INPUTS, MOVE, write_features
 
 
 def mask(cards) -> int:
@@ -59,8 +59,9 @@ def check_round(line: str, work, count: Counter, net: tuple) -> None:
     :param count: Zähler: Bezeichnung => Anzahl, Fehler mit "FEHLER" davor.
     :param net: Das Netz aus PHP.
     """
-    deck, steps, score = json.loads(line)
+    deck, steps, score, before = json.loads(line)
     s = np.zeros(e.SIZE, np.int64)
+    s[e.TOTAL:e.TOTAL + 2] = before
     e.start_round(s, np.array(deck, np.int64))
 
     def check(name, actual, expected):
@@ -111,10 +112,15 @@ def check_round(line: str, work, count: Counter, net: tuple) -> None:
             if len(extra) > 2:
                 x = np.empty(FEATURES, np.uint8)
                 write_features(x, s, player, *play)
-                expected = np.zeros(FEATURES, np.uint8)
+                expected = np.zeros(INPUTS, np.uint8)
                 for index, number in dict(extra[2]).items():
                     expected[int(index)] = number
-                check("Merkmale", x.tolist(), expected.tolist())
+                check("Merkmale", x[:INPUTS].tolist(), expected.tolist())
+                count["Merkmale mit Notizen"] += x[AT_NOTES:AT_MOVES].any()
+                count["Merkmale mit voller Zugliste"] += x[INPUTS - MOVE:INPUTS].any()
+                for p in range(4):
+                    if s[e.WITHOUT + p]:
+                        check("Rang nach unerfülltem Wunsch fehlt", int(s[e.HANDS + p] & e.RANK_MASKS[s[e.WITHOUT + p]]), 0)
             e.play_cards(s, player, *play)
         elif action == "wish":
             check("Wunsch", heuristic_agent.wish_candidates(s, player), mask(extra))
@@ -135,18 +141,20 @@ def main() -> None:
     parser.add_argument("--php", default="php", help="PHP-Programm, z. B. C:/xampp/php/php.exe")
     parser.add_argument("--seconds", type=float, default=20, help="Spielzeit von PHP")
     parser.add_argument("--processes", type=int, default=6, help="gleichzeitige PHP-Prozesse")
+    parser.add_argument("--net", default="tichu-316k-v1", help="Name des Netzes in public/api/lib/nets/")
     args = parser.parse_args()
     script = str(Path(__file__).with_suffix(".php"))
     processes = [subprocess.Popen([args.php, "-d", "xdebug.mode=off", "-d", "memory_limit=512M", script,
-                                   str(args.seconds), str(i)], stdout=subprocess.PIPE, text=True)
+                                   str(args.seconds), str(i), args.net], stdout=subprocess.PIPE, text=True)
                  for i in range(args.processes)]
     count, work = Counter(), e.new_workspace()
-    file = Path(__file__).parents[2] / "public/api/lib/netweights.php"
+    file = Path(__file__).parents[2] / f"public/api/lib/nets/{args.net}.php"
     rows = subprocess.run([args.php, "-r", "echo json_encode(require $argv[1]);", str(file)], capture_output=True,
                           text=True, check=True).stdout
     net = tuple(np.array(layer, np.float32) for layer in json.loads(rows))
-    missing = FEATURES + 1 - len(net[0])  # ältere Netze kennen weniger Merkmale; die letzte Zeile sind die Schwellen
-    net = (np.insert(net[0], len(net[0]) - 1, np.zeros((missing, net[0].shape[1])), 0), *net[1:])
+    inputs = len(net[0]) - 1  # die letzte Zeile sind die Schwellen; ältere Netze kennen weniger Merkmale
+    net = (np.insert(net[0], inputs, np.zeros((INPUTS - inputs, net[0].shape[1]), np.float32), 0), *net[1:],
+           *(np.zeros((0, 0), np.float32) for _ in range(5)))  # am Tisch noch ohne Gedächtnis
     for process in processes:
         for line in process.communicate()[0].splitlines():
             check_round(line, work, count, net)

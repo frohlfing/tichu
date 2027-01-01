@@ -25,7 +25,7 @@ toast.addEventListener('click', () => {
  * Zeigt einen Dialog; ein anderer wird ersetzt. Ist derselbe schon offen, bleibt er stehen.
  * @param {string} key Kennung, z. B. "wish"
  * @param {string} title Überschrift
- * @param {string[]} lines Textzeilen
+ * @param {(string|HTMLElement)[]} lines Textzeilen oder fertige Elemente
  * @param {{label: string, onClick: function(): void}[]} buttons Knöpfe; jeder schließt den Dialog
  * @returns {void}
  */
@@ -35,6 +35,7 @@ export function openOverlay(key, title, lines, buttons) {
     const heading = document.createElement('h3');
     heading.textContent = title;
     const paragraphs = lines.map(line => {
+        if (typeof line !== 'string') return line;
         const p = document.createElement('p');
         p.textContent = line;
         return p;
@@ -53,6 +54,15 @@ export function openOverlay(key, title, lines, buttons) {
     }
     dialog.replaceChildren(heading, ...paragraphs, bar);
     dialog.hidden = false;
+}
+
+/**
+ * Ermittelt, ob ein Dialog offen ist.
+ * @param {string} key Kennung
+ * @returns {boolean} true, wenn er offen ist
+ */
+export function isOverlayOpen(key) {
+    return openKey === key;
 }
 
 /**

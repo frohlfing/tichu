@@ -1,8 +1,8 @@
 """
-heuristik-agent: spielt nach festen Regeln und schätzt grob, ob eine Kombination überstochen wird.
+heuristik-v1: spielt nach festen Regeln und schätzt grob, ob eine Kombination überstochen wird.
 
 Entscheidet genauso wie der Agent in PHP (public/api/lib/agent.php und chances.php), geprüft mit test_engine.py. Er bleibt
-unverändert, denn er ist im Training der feste Maßstab und heißt dort kurz H1.
+unverändert, denn er ist im Training der feste Maßstab.
 """
 
 import numpy as np

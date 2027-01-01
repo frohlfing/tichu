@@ -17,6 +17,10 @@
  * allem anderen lohnt ein neuer Versuch.
  */
 
+// JIT macht die KI etwa viermal so schnell. Es muss vor dem Laden ihrer Dateien an sein, sonst übersetzt der OPcache sie ohne.
+// Steht opcache.jit auf dem Server auf disable, bleibt es aus.
+@ini_set('opcache.jit', 'tracing');
+
 require_once __DIR__ . '/../../config.php';
 require_once __DIR__ . '/lib/http.php';
 require_once __DIR__ . '/lib/tables.php';

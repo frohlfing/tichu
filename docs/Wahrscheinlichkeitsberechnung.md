@@ -1,7 +1,7 @@
 # Wahrscheinlichkeitsberechnung
 
 Wie wahrscheinlich ist es, dass jemand meine Karten überstechen kann? Dieses Dokument beschreibt den ganzen Weg: die Idee, die
-Mathematik, die beiden statistik-agents und was sie bringen.
+Mathematik, die Agenten statistik-v1 und -v2 und was sie bringen.
 
 **Kurz gesagt:** Die Wahrscheinlichkeit für einen Mitspieler lässt sich exakt berechnen. Eine KI mit festen Regeln
 spielt mit diesen Werten aber nicht besser als mit einer groben Schätzung.
@@ -105,11 +105,11 @@ Fällen (`test_chances.json`).
 - **Farbbomben als Straßen:** Eine Farbbombe zählt auch als Straße. Das kommt selten vor.
 - **Zwei Paare und Phönix:** Bei `lo` zählt auch das niedrigere Paar als Drilling eines Full House, unsere Regeln nehmen immer das höhere.
 
-## 3. Von der Wahrscheinlichkeit zum statistik-agent
+## 3. Von der Wahrscheinlichkeit zu statistik-v1
 
 ### Drei Mitspieler zusammenfassen
 
-Für jeden Mitspieler ist der Wert exakt. Gefragt ist aber, ob **irgendeiner** überstechen kann. Der statistik-v1-agent (`ai/training/agents/statistic_agent.py`)
+Für jeden Mitspieler ist der Wert exakt. Gefragt ist aber, ob **irgendeiner** überstechen kann. Der statistik-v1 (`ai/training/agents/statistic_agent.py`)
 tut so, als wären die drei Hände unabhängig voneinander, und ebenso höhere Kombinationen und Bomben:
 
 ```
@@ -118,9 +118,9 @@ hi = 1 − (1 − hi₁) · (1 − hi₂) · (1 − hi₃)
 
 Das ist eine Näherung, denn was der eine hat, kann der andere nicht haben. Im Mittel liegt sie höchstens etwa drei Prozentpunkte daneben.
 
-### Dieselben Regeln wie der heuristik-agent
+### Dieselben Regeln wie der heuristik-v1
 
-Die statistik-agents übernehmen alle Regeln des heuristik-agent und tauschen nur `lo` und `hi` aus. Benutzt werden die Werte beim Ausspielen, an zwei
+statistik-v1 und -v2 übernehmen alle Regeln des heuristik-v1 und tauschen nur `lo` und `hi` aus. Benutzt werden die Werte beim Ausspielen, an zwei
 Stellen:
 
 1. **Hand zerlegen:** Die Hand wird in möglichst wenige Kombinationen zerlegt. Unter gleich kurzen Zerlegungen gewinnt die mit hohem `lo` und
@@ -128,7 +128,7 @@ Stellen:
 2. **Kombination wählen:** Davon wird die mit dem niedrigsten `lo` gespielt, also die, die man sonst schwer loswird. Je mehr Punkte im Stich
    liegen, desto mehr zählt stattdessen ein niedriges `hi`.
 
-Der heuristik-agent schätzt gröber (`public/api/lib/chances.php`). Er zählt, wie viele der möglichen Kombinationen höher oder niedriger sind, und
+Der heuristik-v1 schätzt gröber (`public/api/lib/chances.php`). Er zählt, wie viele der möglichen Kombinationen höher oder niedriger sind, und
 gewichtet sie damit, wie wahrscheinlich jemand so viele bestimmte Karten auf der Hand hat. Das ergibt keine Wahrscheinlichkeit, aber eine
 Rangfolge.
 
@@ -148,13 +148,13 @@ Zu Beginn der Runde, mit der Hand Hund, 2, 2, 5, 7, 7, 8, 9, 10, Bube, Bube, Dam
 Die Tabelle zeigt zwei Dinge:
 
 - **Die genauen Werte sagen früh wenig aus.** Drei Mitspieler mit je 14 Karten haben zusammen fast immer etwas Höheres und etwas Niedrigeres. Die
-  Regeln können die Kombinationen dann kaum unterscheiden. Die groben Werte des heuristik-agent wachsen dagegen gleichmäßig mit dem Rang.
-- **Die Näherung ist sichtbar.** Beim Bubenpaar rechnet der statistik-v1-agent 98,5 %, richtig sind genau 100 %: Verdeckt sind drei Damen, drei Könige,
+  Regeln können die Kombinationen dann kaum unterscheiden. Die groben Werte des heuristik-v1 wachsen dagegen gleichmäßig mit dem Rang.
+- **Die Näherung ist sichtbar.** Beim Bubenpaar rechnet der statistik-v1 98,5 %, richtig sind genau 100 %: Verdeckt sind drei Damen, drei Könige,
   drei Asse und der Phönix. Selbst wenn jeder Mitspieler von allem nur eine Karte hat, macht der Phönix bei einem davon ein höheres Paar.
 
 ### Die zweite Fassung
 
-Damit `lo` wieder unterscheidet, nimmt der statistik-v2-agent den Durchschnitt der drei Mitspieler und zählt `lo` nur, soweit niemand
+Damit `lo` wieder unterscheidet, nimmt der statistik-v2 den Durchschnitt der drei Mitspieler und zählt `lo` nur, soweit niemand
 überstechen kann:
 
 ```
@@ -166,18 +166,18 @@ Sieben Varianten wurden ausprobiert, diese war die beste.
 
 ### Ausprobierte Varianten
 
-Vorversuche gegen den heuristik-agent. Nur die beste Anpassung kam in den Vergleich in Abschnitt 4 und wurde dafür neu gemessen, denn das
+Vorversuche gegen den heuristik-v1. Nur die beste Anpassung kam in den Vergleich in Abschnitt 4 und wurde dafür neu gemessen, denn das
 beste von mehreren Ergebnissen sieht leicht zu gut aus.
 
 | Was die Regeln bekommen (`lo` = etwas Niedrigeres da, `hi` = kann überstechen) | Punkte je Runde                     |
 |--------------------------------------------------------------------------------|-------------------------------------|
-| `lo` und `hi`: irgendeiner der drei Mitspieler (**statistik-v1-agent**)        | −15,0 ± 2,0                         |
+| `lo` und `hi`: irgendeiner der drei Mitspieler (**statistik-v1**)              | −15,0 ± 2,0                         |
 | `lo` und `hi`: nur die beiden Gegner                                           | −15,4 ± 2,0                         |
 | `lo` und `hi`: Durchschnitt der drei Mitspieler                                | −7,2 ± 2,0, Wiederholung −2,9 ± 1,8 |
 | `1 − hi` statt `lo`, irgendeiner                                               | −29,9 ± 1,8                         |
 | `1 − hi` statt `lo`, Durchschnitt                                              | −30,8 ± 1,8                         |
 | `lo · (1 − hi)` statt `lo`, irgendeiner                                        | −10,4 ± 1,9                         |
-| `lo · (1 − hi)` statt `lo`, Durchschnitt (**statistik-v2-agent**)              | +0,8 ± 1,8                          |
+| `lo · (1 − hi)` statt `lo`, Durchschnitt (**statistik-v2**)                    | +0,8 ± 1,8                          |
 
 ## 4. Das Ergebnis
 
@@ -186,20 +186,20 @@ beste von mehreren Ergebnissen sieht leicht zu gut aus.
 ![Statistik-KI: Fehler der Schätzungen](Statistik-Schaetzung.svg)
 
 In 400 Spielsituationen wurden die verdeckten Karten je 200-mal neu verteilt und gezählt, wie oft ein Mitspieler die Kombination
-wirklich überstechen konnte (auch mit einer Bombe). Der statistik-v1-agent liegt im Mittel 1,5 bis 3,2 Prozentpunkte daneben, und
-schon das begrenzte Auszählen selbst schwankt um 1 bis 3 Punkte. Der heuristik-agent liegt 35 bis 55 Prozentpunkte daneben: Seine
+wirklich überstechen konnte (auch mit einer Bombe). Der statistik-v1 liegt im Mittel 1,5 bis 3,2 Prozentpunkte daneben, und
+schon das begrenzte Auszählen selbst schwankt um 1 bis 3 Punkte. Der heuristik-v1 liegt 35 bis 55 Prozentpunkte daneben: Seine
 Werte sind keine Wahrscheinlichkeiten, sondern eine Rangfolge.
 
 ### Gewonnen ist damit nichts
 
-![Statistik-KI: Punkte je Runde gegen den heuristik-agent](Statistik-Vergleich.svg)
+![Statistik-KI: Punkte je Runde gegen den heuristik-v1](Statistik-Vergleich.svg)
 
 Gemessen über 9999 Kartenverteilungen, jede zweimal mit vertauschten Teams, ± ist der Standardfehler:
 
-| Agent                     | Punkte je Runde gegen den heuristik-agent |
+| Agent                     | Punkte je Runde gegen den heuristik-v1    |
 |---------------------------|-------------------------------------------|
-| statistik-v1-agent        | −13,9 ± 0,9                               |
-| statistik-v2-agent        | −1,3 ± 0,9 (kein gesicherter Unterschied) |
+| statistik-v1              | −13,9 ± 0,9                               |
+| statistik-v2              | −1,3 ± 0,9 (kein gesicherter Unterschied) |
 | behavior-selfplay-279k-v2 | +86,8 ± 1,2                               |
 
 Wie alle Agenten gegeneinander abschneiden, steht in [NNet.md](NNet.md).
@@ -215,7 +215,7 @@ Gemessen ist nur, dass es nicht hilft. Die folgenden Gründe sind Erklärungen, 
 - **Der Zug zählt, nicht die Karte.** Entscheidend ist, wie die ganze Hand am besten leer wird. Das neuronale Netz bekommt gar keine
   Wahrscheinlichkeiten und spielt trotzdem viel besser, weil es genau das aus Partien lernt.
 
-**Was offen bleibt:** Geprüft ist nur der Einsatz in den Regeln des heuristik-agent. Nicht ausprobiert ist,
+**Was offen bleibt:** Geprüft ist nur der Einsatz in den Regeln des heuristik-v1. Nicht ausprobiert ist,
 
 - die Werte dem Netz als zusätzliche Merkmale zu geben,
 - sie erst gegen Ende der Runde zu benutzen, wenn sie nicht mehr alle nahe 100 % liegen,

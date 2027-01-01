@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Misst ein Netz gegen den heuristik-agent oder ein anderes Netz. Jede Kartenverteilung wird mit vertauschten Teams zweimal
+ * Misst ein Netz gegen den heuristik-v1 oder ein anderes Netz. Jede Kartenverteilung wird mit vertauschten Teams zweimal
  * gespielt.
  *
  * Aufruf: php ai/training/mini/arena.php <Sekunden> <Netz> [anderes Netz]

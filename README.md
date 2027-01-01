@@ -8,8 +8,57 @@ Tichu ist ein Kartenspiel, das ursprünglich aus China stammt und Ähnlichkeiten
 
 Menschen und KI spielen gemeinsam im Browser: An jedem Tisch gibt es vier Plätze, freie Plätze übernimmt die KI.
 
-**Hausregeln**, abweichend vom Regelheft: Ein kleines Tichu lässt sich erst nach dem Schupfen ansagen, und wer den Mah Jong
-spielt, muss sich etwas wünschen.
+**Hausregeln**, abweichend vom Regelheft: Ein kleines Tichu lässt sich erst nach dem Schupfen ansagen und nur,
+solange noch niemand fertig ist. Während des Schupfens geht es nicht, sonst müsste man schon gewählte Schupfkarten nach einer Ansage
+zurücknehmen dürfen. Der Phönix bekommt in einer Kombination automatisch den höheren Rang, wenn mehrere möglich sind. Zwei weitere lassen sich in den Optionen ein- und ausschalten:
+
+- **Wunsch erzwingen** (an): Wer den Mah Jong spielt, muss sich etwas wünschen. Die KI wünscht sich immer etwas.
+- **Keine Doppelansage im Team** (aus): Eingeschaltet ist Tichu gesperrt, wenn der Partner schon angesagt hat, ausgeschaltet fragt der Tichu-Knopf nur nach. Die KI sagt dann
+  in keinem Fall an.
+
+**Bedienung:** Für eine Tichu-Ansage den Knopf länger drücken, so sagt niemand aus Versehen an. Ist die Option
+„Button für automatisches Ziehen“ an, gibt es oben den Knopf **Automatik** (Roboter): Damit zieht die KI für den Spieler, bis er ihn wieder drückt.
+
+Macht die KI etwas falsch, hält der **Käfer** oben links das Spiel für alle an. Der Spieler wählt die KI (oder „Allgemeiner
+Fehler“) und beschreibt, was falsch war; die anderen sehen, wer gerade schreibt. Danach geht es weiter, ebenso, wenn er die
+Verbindung verliert.
+
+**Optionen** (Zahnrad oben rechts): Ton und automatisches Ziehen gelten nur für den eigenen Browser, alles andere für den ganzen Tisch, und nur der
+Gastgeber kann es ändern, auch während der Partie.
+
+- **Offene Handkarten** zeigt allen am Tisch alle Karten, um die KI zu überprüfen. Die KI entscheidet weiter nur nach dem, was sie wissen darf.
+- **KI-Verzögerung** ist die mittlere Denkzeit; die wirkliche schwankt zwischen der Hälfte und dem Anderthalbfachen.
+- Die übrigen Zeiten sind nur für die Entwicklung einstellbar.
+
+### Tilo: die Spielstärke
+
+Tilo (**Ti**chu und E**lo**) sagt, wie stark jemand spielt, von 0 (Zufall) bis 100 (Hellseher). Die Zahl bedeutet ungefähr: So viele von 100 Partien
+gewinnen zwei solche Spieler gegen zwei Spieler mit 50 Tilo. Sie steht in der Lobby und am Tisch unter dem Namen.
+
+| ab Tilo | Stufe                | Bild dahinter                                               |
+|---------|----------------------|-------------------------------------------------------------|
+| 0       | Zufall               | legt irgendeine erlaubte Karte                              |
+| 5       | Neuling              | hat gerade die Regeln gelernt                               |
+| 10      | Anfänger             | hat die ersten Partien hinter sich                          |
+| 20      | Gelegenheitsspieler  | spielt ab und zu mit der Familie                            |
+| 30      | Hobbyspieler         | spielt regelmäßig in fester Runde                           |
+| 40      | Durchschnittsspieler | spielt etwa wie der Durchschnitt der Brettspielwelt         |
+| 50      | Experte              | so stark wie die KI `tichu-316k-v1`                         |
+| 60      | Profi                | so stark wie die beste KI am Tisch, `tichu-316k-v3`         |
+| 70      | Meister              | schlägt die beste KI am Tisch                               |
+| 80      | Großmeister          | Ausnahmespieler                                             |
+| 90      | Schummler            | sieht alle Karten (nur zum Vergleich, spielt nicht am Tisch) |
+| 100     | Hellseher            | verliert praktisch nie (ebenfalls nur zum Vergleich)        |
+
+- **Nach jeder Partie** zeigt das Ergebnis, wie sich die Zahl ändert. Es zählt nur der Sieg, nicht die Punkte. Ein überraschender Sieg bringt mehr als
+  ein erwarteter, und mit jeder Partie werden die Schritte kleiner.
+- **Neue Spieler** beginnen mit 40. Bis 50 Partien gewertet sind, gilt die Zahl als vorläufig.
+- **Kennung ist der Name**, Groß- und Kleinschreibung ist egal. Wer einen anderen Namen eingibt, beginnt neu.
+- **Nicht gewertet** wird eine Partie, in der die Handkarten offen lagen, und ein Spieler, für den überwiegend die KI gezogen hat.
+- **Die KI** behält ihre gemessene Stärke. Eine neue braucht erst einen Messwert in `NET_WINS` (`public/api/lib/ratings.php`), sonst zählen Partien mit
+  ihr nicht.
+
+### Regeln
 
 [Offizielle Regeln](https://abacusspiele.de/wp-content/uploads/2021/01/Tichu_Pocket_Regel.pdf)
 [Detaillierte Regeln](https://cardgames.wiki/de/blog/tichu-spielen-regeln-und-anleitung-einfach-erklaert)
@@ -128,22 +177,32 @@ tichu/                                  # Projektroot
  │    ├── bsw/                          # Partien der Brettspielwelt, siehe docs/Brettspielwelt.md
  │    │    ├── download.py              # Lädt Partien herunter
  │    │    ├── import.py                # Prüft sie und schreibt sie in eine SQLite-Datenbank
- │    │    └── report.py                # Zahlen zum Bestand und zur Auswahl fürs Training
+ │    │    ├── report.py                # Wertet die Datenbank aus, Ansicht unter public/dev/report/bsw.php
+ │    │    └── sample.py                # Prüft für report.py die Stichprobe zum Lernen
  │    ├── training/                     # Training und Messung, siehe docs/NNet.md
- │    │    ├── agents/                  # Die Agenten: random, heuristik, statistik (v1, v2), net (v1 bis v5)
+ │    │    ├── agents/                  # Die Agenten: random, heuristik (v1, v2), statistik (v1, v2), net (v1 bis v5)
  │    │    ├── lib/                     # Spielregeln, Netz, Selbstspiel
  │    │    ├── mini/                    # Versuch: kleines Netz lernt aus Selbstspiel
+ │    │    ├── cluster_test.py          # Versuch: mehrere Rechner lernen gemeinsam an einem Netz
+ │    │    ├── collect.py               # Holt die Ergebnisse der Nodes
  │    │    ├── compare.py               # Vergleicht alle Agenten miteinander, siehe docs/NNet.md
  │    │    ├── config.py                # Gemeinsame Einstellungen
  │    │    ├── export.py                # Schreibt ein trainiertes Netz für PHP
+ │    │    ├── fit_rules.py             # Bestimmt die Punkte der Regeln des heuristik-v2
  │    │    ├── measure.py               # Misst ein trainiertes Netz genau
+ │    │    ├── node.py                  # Läuft auf den Nodes beim gemeinsamen Training
+ │    │    ├── pack.py                  # Baut das Paket für die Nodes
  │    │    ├── prepare.py, pretrain.py  # Vortraining mit Partien der Brettspielwelt
- │    │    ├── test_chances.py/.json    # Prüft die Wahrscheinlichkeiten der statistik-agents
+ │    │    ├── rate.py                  # Bewertet ein Netz für die Übersicht der Berichte
+ │    │    ├── start.cmd, start.sh      # Startdateien für die Nodes
+ │    │    ├── test_chances.py/.json    # Prüft die Wahrscheinlichkeiten von statistik-v1 und -v2
  │    │    ├── test_engine.php/.py      # Vergleicht die Engine mit PHP
  │    │    └── train.py                 # Selbstspiel-Training
  │    └── requirements.txt              # Benötigte Python-Pakete
  ├── data/                              # Außerhalb des Document Root, kein direkter Browser-Zugriff möglich
  │    ├── bsw/                          # Partien der Brettspielwelt, 32 GB (nur lokal, nicht deployen)
+ │    ├── cluster/                      # Paket und Gewichte für das gemeinsame Training, erzeugt von ai/training/pack.py
+ │    ├── online/                       # Aufzeichnungen vom Tisch, mit Namen: rounds.jsonl (Runden), reports.jsonl (Meldungen), games.jsonl (gewertete Partien), ratings.json (Tilo je Spieler)
  │    ├── tables/                       # Ein Tisch je Datei: Plätze und Spielstand
  │    └── training/                     # Trainierte Netze (nur lokal, nicht deployen)
  ├── docs/                              # Projektdokumentation (Markdown)
@@ -156,8 +215,11 @@ tichu/                                  # Projektroot
  │    │    │    ├── combinations.php    # Kombinationen einer Hand, was auf den Stich passt, Partitionen
  │    │    │    ├── game.php            # Spielablauf: Spielstand + Aktion = neuer Spielstand, Wertung
  │    │    │    ├── http.php            # JSON-Antworten, JSON-Body lesen, Token prüfen
+ │    │    │    ├── montecarlo.php      # Probespieler: probiert Züge vorher aus (tichu-316k-v3)
  │    │    │    ├── net.php             # Trainiertes Netz der KI: trifft alle Entscheidungen
- │    │    │    ├── netweights.php      # Gewichte des Netzes, erzeugt von ai/training/export.py
+ │    │    │    ├── nets/               # Gewichte je Netz, erzeugt von ai/training/export.py; am Tisch in den Optionen wählbar
+ │    │    │    ├── ratings.php         # Tilo: Spielstärke von Menschen und KI
+ │    │    │    ├── records.php         # Runden und gemeldetes Fehlverhalten aufzeichnen
  │    │    │    └── tables.php          # Tische: Plätze, KI-Ersatz, Rückkehr, Sicht je Spieler, Speichern, Warten
  │    │    ├── status.php               # Zustand der API, Token prüfen
  │    │    └── table.php                # Einziger Endpunkt des Spiels
@@ -170,9 +232,18 @@ tichu/                                  # Projektroot
  │    ├── fonts/                        # Schrift samt Lizenz
  │    ├── images/                       # Bilder, cards/ enthält die Karten (Dateiname = Kürzel der Karte)
  │    ├── js/                           # ES-Module des Frontends
+ │    │    ├── dialogs/                 # Alle Dialoge
+ │    │    │    ├── dragon.js           # Drachen verschenken
+ │    │    │    ├── leave.js            # Tisch verlassen?
+ │    │    │    ├── options.js          # Optionen
+ │    │    │    ├── report.js           # Fehlverhalten der KI notieren
+ │    │    │    ├── result.js           # Ergebnis der Runde oder Partie
+ │    │    │    └── wish.js             # Wunsch
  │    │    ├── lib/                     # Logik ohne Oberfläche
  │    │    │    ├── api.js              # Zugriff auf die API
+ │    │    │    ├── auto.js             # Option „Button für automatisches Ziehen“
  │    │    │    ├── connection.js       # Verbindung zum Tisch: warten, wiederverbinden, Züge schicken
+ │    │    │    ├── score.js            # Punktestand aus Sicht des Spielers, Anzeige der Spielstärke
  │    │    │    ├── sound.js            # Töne
  │    │    │    └── wakelock.js         # Bildschirm im laufenden Spiel anlassen
  │    │    ├── pages/                   # Seiten
@@ -182,7 +253,7 @@ tichu/                                  # Projektroot
  │    │    └── ui/                      # Mehrfach genutzte Oberflächenteile
  │    │         ├── animation.js        # Fliegende Karten, Bombe
  │    │         ├── cards.js            # Karten als Elemente
- │    │         └── overlay.js          # Dialoge und kurze Meldungen
+ │    │         └── overlay.js          # Dialoge öffnen und schließen, kurze Meldungen
  │    ├── sounds/                       # Töne
  │    ├── .htaccess                     # Apache Zugriffsschutz (nicht im Git-Repository)
  │    ├── .htaccess.example             # Vorlage für Apache Zugriffsschutz
@@ -190,7 +261,7 @@ tichu/                                  # Projektroot
  │    ├── favicon.svg                   # Browser-Tab-Icon
  │    └── index.html                    # Frontend (lädt/schreibt ausschließlich über /api/*), Versionszähler
  ├── tests/                             # Tests für die Kommandozeile (lokal, nicht deployen)
- │    ├── agentreference.json          # Aufgezeichnete Entscheidungen der heuristik-agent
+ │    ├── agentreference.json          # Aufgezeichnete Entscheidungen der heuristik-v1
  │    ├── agenttest.php                # KI: aufgezeichnete Entscheidungen, Runden gegen den Zufall (php tests/agenttest.php)
  │    ├── apitest.php                   # Endpunkt über HTTP mit vielen Clients (php tests/apitest.php <URL>)
  │    ├── cardsreference.json           # Zufällige Hände mit ihren Kombinationen
@@ -218,7 +289,18 @@ zur Anwendung.
 
 - `info.php`: Zeigt die PHP-Konfiguration.
 - `longpoll.html`: Prüft, ob der Server Long Polling verträgt (Gegenstelle: `longpoll.php`).
-- `training.php`: Zeigt das Training der KI als Diagramme. Nur auf dem eigenen Rechner sinnvoll, dort liegen die Messwerte.
+- `benchmark.php`: Misst, wie lange die KI pro Runde rechnet, und prüft, ob [JIT](#schnellere-ki-durch-jit) läuft. Mit `?seconds=20` bestimmt man die Dauer
+  (höchstens 30).
+- `cluster/`: Training der KI auf mehreren Rechnern, nur solange trainiert wird auf dem Server (siehe [NNet.md](docs/NNet.md#mit-mehreren-rechnern))
+    - `index.php`: Startdateien für die Nodes, Stand der Jobs
+    - `api.php`: Gegenstelle der Programme, verteilt Paket und Jobs (`jobs.php`), nimmt Ergebnisse an
+- `report/`: Berichte zur KI, http://tichu.test/dev/report/. Die Seiten lesen nur `data/report/`. Auf dem eigenen Rechner wird der Ordner beim Öffnen einer Seite aus
+  `data/training/` und `data/bsw/` aufgefrischt. Für einen anderen Server genügt es, `public/dev/report/` und `data/report/` zu kopieren.
+    - `index.php`: Übersicht mit der Bewertung der KI am Tisch, berechnet von `ai/training/rate.py`
+    - `bsw.php`: Auswertung der Partien der Brettspielwelt, berechnet von `ai/bsw/report.py`
+    - `training.php`: Training der KI als Diagramme, je Generation ein Kartenreiter (Teil 1, bis zur Endbewertung)
+    - `training2.php`: Teil 2, Generation 5; gemeinsam sind `training.js`, `training.css` und `training_data.php`
+    - `report.css`, `tabs.js`: gemeinsames Aussehen und Kartenreiter
 
 **Wichtig:** `public/dev/` gehört **nicht dauerhaft** auf den Produktivserver. Nach Gebrauch dort löschen – ein
 Server-Interna preisgebender `phpinfo()`-Endpunkt soll keine Dauereinrichtung sein.
@@ -251,6 +333,48 @@ Zwischen den Anfragen rechnet niemand. Der Tisch speichert deshalb, wann es von 
 nach 0,5 bis 1,5 s. Eine der wartenden Anfragen führt dann genau einen Schritt aus. So bleibt zwischen zwei KI-Zügen Zeit für eine
 Bombe. Ist niemand da, ruht der Tisch; ein Cronjob ist nicht nötig. Nach 7 Tagen ohne Besuch wird ein Tisch gelöscht.
 
+### Schnellere KI durch JIT
+
+PHP übersetzt den Code normalerweise nur in Zwischenschritte und führt sie einzeln aus. Mit JIT („just in time“) übersetzt es häufig
+benutzten Code beim Laufen in Maschinencode. Der KI hilft das sehr, denn ihr Netz besteht fast nur aus Rechenschleifen. Eingeschaltet
+wird es am Anfang von `public/api/table.php`:
+
+```php
+@ini_set('opcache.jit', 'tracing');
+
+require_once __DIR__ . '/../../config.php';
+```
+
+- **Vor dem Laden:** Die Zeile muss vor dem ersten `require_once` stehen. Der OPcache merkt sich jede übersetzte Datei. Hat er die
+  Dateien der KI ohne JIT übersetzt, bleiben sie langsam, auch wenn JIT später an ist.
+- **Voraussetzung:** In der `php.ini` des Servers steht `opcache.jit` auf `off` (bei Hetzner ist das so) und `opcache.jit_buffer_size` ist 
+  größer als 0. Steht dort `disable`, die Vorgabe seit PHP 8.4, lässt sich JIT nur in dieser Datei einschalten. Das Spiel läuft dann wie 
+  bisher, nur langsamer. Welcher Wert gilt, zeigt `/dev/benchmark.php` in der Zeile „JIT laut Server“.
+- **Kein Xdebug:** Für JIT darf Xdebug nicht laufen (`xdebug.mode = off` oder gar nicht geladen), sonst schaltet PHP JIT ab.
+- **Nur für dieses Projekt:** Die Zeile gilt für die laufende Anfrage. An den Einstellungen des Webspace ändert sich nichts.
+
+Gemessen auf dem Webspace (Hetzner, PHP 8.5) mit `public/dev/benchmark.php`, Rechenzeit einer KI:
+
+|                             | ohne JIT | mit JIT |
+|-----------------------------|----------|---------|
+| Durchschnitt pro Runde      | 187 ms   | 50 ms   |
+| Maximum pro Runde           | 684 ms   | 315 ms  |
+| längste Entscheidung        | 420 ms   | 166 ms  |
+
+Ist die KI nach einem Deploy auffällig langsam, `/dev/benchmark.php` einmal aufrufen: Es übersetzt die Dateien der KI mit JIT neu.
+
+**Xdebug** läuft auf dem Entwicklungsrechner, auf dem Webspace (Hetzner) nicht:
+
+- **Es bremst immer:** Auch wenn es auf `trigger` steht und der Debugger nicht verbunden ist, rechnet die KI nur etwa ein Zehntel so schnell. JIT
+  bleibt dabei aus.
+- **Nicht einzeln abschaltbar:** `xdebug.mode` gilt für alle Projekte in XAMPP. Es lässt sich weder im Code (`ini_set`) noch je Subdomain ändern.
+- **Rechenzeiten messen:** auf dem Entwicklungsrechner deshalb nur im Terminal, denn dort lässt sich Xdebug für die Messung ausschalten. In der PowerShell:
+
+```powershell
+$env:XDEBUG_MODE = 'off'
+php -d opcache.enable_cli=1 -d opcache.jit=off public/dev/benchmark.php 20
+```
+
 ### Gleichzeitige Zugriffe
 
 Lesen, Ändern und Schreiben eines Tischs laufen unter einer Dateisperre. Bei Bomben gilt: Wer die Sperre zuerst bekommt, war
@@ -267,6 +391,82 @@ Eine Partie bricht nie ab, weil jemand geht oder die Verbindung verliert:
 - **Rückkehr:** Der Platz bleibt reserviert. Wer zurückkommt, löst die KI auf demselben Platz ab, mitten im Spiel. Auf einem
   anderen Gerät genügt derselbe Name am selben Tisch, solange dort die KI spielt.
 - **Alle weg:** Der Tisch ruht und bleibt gespeichert. Wer zurückkommt, spielt an derselben Stelle weiter.
+
+### Engine für das Training
+
+Am Tisch rechnet die Engine in PHP (`game.php`, `combinations.php`). Fürs Training ist sie zu langsam: Sie schafft rund 40 Runden je
+Sekunde, ein Trainingslauf braucht aber Hunderttausende bis Millionen. Deshalb gibt es die Spielregeln ein zweites Mal, in Python mit
+Numba (`ai/training/lib/engine.py`). Diese Engine schaffte beim ersten Vergleich rund 1.240 Runden je Sekunde, etwa das Dreißigfache.
+
+**Wie sie entstand:** Sie ist ein Nachbau der PHP-Engine mit denselben Regeln und derselben Reihenfolge der Kombinationen, aber mit einem
+anderen Datenaufbau, der sich schnell rechnen lässt:
+
+| Was                  | In PHP                                  | Im Training                                                                |
+|----------------------|-----------------------------------------|----------------------------------------------------------------------------|
+| Karte                | Text wie `S5`                           | Nummer von 0 (Hund) bis 55 (Phönix)                                        |
+| Hand                 | Liste von Karten                        | eine einzige ganze Zahl, in der jedes Bit für eine Karte steht             |
+| Spielstand           | Array mit benannten Feldern             | 53 ganze Zahlen hintereinander                                             |
+
+„Hat der Spieler alle vier Fünfer?“ ist damit ein einziger Rechenschritt statt einer Suche in einer Liste.
+
+**Damit beide gleich spielen:** `ai/training/test_engine.py` lässt die PHP-Engine Runden spielen und vergleicht sie Schritt für Schritt mit
+dem Nachbau. Wer eine Regel ändert, muss sie an beiden Stellen ändern und diesen Test laufen lassen.
+
+**Was ist Numba?** Eine Erweiterung für Python. Python führt ein Programm normalerweise Zeile für Zeile aus, und das ist langsam. Steht
+`@njit` über einer Funktion, übersetzt Numba sie beim ersten Aufruf in Maschinencode, etwa so schnell wie C.
+
+**Warum Numba?**
+
+- **Alles in einer Sprache:** Das Netz lernt mit PyTorch, also in Python. Regeln, Selbstspiel und Netz arbeiten so ohne Umwege zusammen. Eine
+  Engine in C oder Rust wäre ähnlich schnell, bräuchte aber einen Compiler und eine Schnittstelle.
+- **Viele kleine Schritte:** Tichu besteht aus Schleifen und Wenn-dann-Entscheidungen. Dabei hilft NumPy allein kaum, denn es ist nur
+  bei gleichförmigen Rechnungen über viele Zahlen schnell.
+- **Mehrere Kerne:** Der übersetzte Code rechnet in mehreren Threads gleichzeitig.
+
+**Was es kostet:** Der erste Aufruf dauert wegen des Übersetzens länger, danach liegt das Ergebnis im Zwischenspeicher (`__pycache__`). Erlaubt
+sind nur einfache Datentypen, vor allem Zahlen und Arrays. Und Numba bemerkt geänderte Funktionen aus einer anderen Datei nicht, siehe
+[docs/NNet.md](docs/NNet.md).
+
+### Datenformat npz
+
+Die Partien zum Lernen und einige Tabellen liegen als `.npz` in `data/training/`. Das ist das Dateiformat von NumPy: ein ZIP-Archiv mit
+mehreren Arrays, jedes unter einem Namen. Die Zahlen stehen darin binär, also genau so, wie sie auch im Speicher liegen.
+
+**Warum npz und nicht JSON oder die Datenbank?** Die Stichprobe hat 1.000.000 Runden. Als npz sind das 235 MB, und sie sind ohne
+Umwandlung geladen. JSON wäre viel größer und müsste Zahl für Zahl gelesen werden. Die Datenbank mit allen Partien hat 32 GB und ist für
+Abfragen gedacht, nicht dafür, viele tausend zufällige Runden je Minute nachzuspielen.
+
+| Datei             | Inhalt                                                          | Erzeugt von      |
+|-------------------|-----------------------------------------------------------------|------------------|
+| `human.npz`       | Stichprobe zum Lernen: 1.000.000 Runden der Brettspielwelt      | `prepare.py`     |
+| `human-check.npz` | Prüfpartien, aus denen kein Netz gelernt hat, gleich aufgebaut  | `prepare.py`     |
+| `win_chances.npz` | Gewinnchance je Spielstand                                      | `win_chances.py` |
+
+In `human.npz` hat jedes Feld einen Eintrag je Runde:
+
+| Feld                   | Zahlen je Runde | Bedeutung                                                                                 |
+|------------------------|-----------------|-------------------------------------------------------------------------------------------|
+| `decks`                | 56              | je Spieler 14 Karten, zuerst die ersten acht                                              |
+| `given`                | 12              | je Spieler drei Schupfkarten: an rechts, an den Partner, an links                         |
+| `announced`            | 4               | Ansage je Spieler: −3 = keine, −2 = großes Tichu, sonst der Zug (ab 0), mit dem das kleine kam |
+| `wish`, `dragon`       | je 1            | gewünschter Rang, 0 = keiner; wer den Drachen-Stich bekam, −1 = niemand                            |
+| `good`                 | 4               | ob das Netz von diesem Spieler lernt (Vorbild)                                            |
+| `score`, `totals`      | 1 und 2         | Punktdifferenz der Runde; Stand der Partie davor                                          |
+| `lengths`              | 1               | wie viele Zahlen in `moves` zu dieser Runde gehören                                       |
+| `games`, `numbers`     | je 1            | Partie und Nummer der Runde darin                                                         |
+| `rates`, `experiences` | je 4            | Gewinnquote und Erfahrung je Spieler                                                      |
+
+Dazu kommt `moves` mit den Zügen aller Runden hintereinander, im Mittel 106 Byte je Runde. Ein Zug besteht aus der Zahl
+`Spieler + 4 × Anzahl der Karten` und danach den Karten. Beispiel: Spieler 2 spielt `S5 G5`, dann passt Spieler 3:
+
+```
+10 14 16     2 + 4 × 2 = 10, S5 = 14, G5 = 16
+3            3 + 4 × 0 = 3, keine Karten
+```
+
+Gespeichert ist also der ganze Verlauf, aber nicht jede einzelne Spielsituation. Die entsteht erst beim Lernen, indem die Runde mit der Engine
+nachgespielt wird. Das spart viel Platz, und neue Eingaben oder Kriterien lassen sich ergänzen, ohne die Datei neu zu erzeugen.
+Spielernamen enthält sie nicht.
 
 ## API
 
@@ -297,7 +497,7 @@ Fehler kommen als `{"error": "…"}` mit passendem HTTP-Status.
 #### Geheime Karten
 
 Die Datei eines Tischs enthält alle Karten und Sessions. Nur eine Funktion liefert Daten an den Browser (`table_view()` in
-`tables.php`), und sie lässt fremde Karten weg. Sie tauchen also auch in den Entwicklerwerkzeugen des Browsers nicht auf.
+`tables.php`), und sie lässt fremde Karten weg (außer bei der Option „Offene Handkarten“). Sie tauchen also auch in den Entwicklerwerkzeugen des Browsers nicht auf.
 
 #### Schutz vor öffentlichem Zugriff
 
@@ -310,16 +510,19 @@ Neustart zurück an den eigenen Platz; ohne Session geht es mit demselben Namen 
 
 ## KI-Agent
 
-Ein kleines neuronales Netz (`net.php`) trifft alle Entscheidungen der KI: Ansagen, Schupfen, Ausspielen, Wunsch, Drache und
-Bomben. Es schätzt für jede Möglichkeit, mit welcher Punktdifferenz die Runde endet, und wählt die beste. Fehlt
-`netweights.php`, spielt die KI nach festen Regeln (`agent.php`).
+Ein kleines neuronales Netz (`net.php`) entscheidet alles für die KI: Ansagen, Schupfen, Ausspielen, Bomben, Wunsch und Drache. Es
+bewertet jede Möglichkeit danach, wie gut sie für das eigene Team ist, und wählt die beste. Die Netze liegen in
+`public/api/lib/nets/`. In den Optionen wählt der Gastgeber, welches spielt. `tichu-316k-v3` ist die stärkste, aber auch die langsamste KI: Sie benutzt
+dasselbe Netz wie `tichu-316k-v2` und probiert ihre Züge vorher aus (`montecarlo.php`, höchstens 3 s je Zug). Fehlt das Netz, spielt die KI nach festen Regeln (`agent.php`).
 
 Gelernt hat das Netz aus Partien der Brettspielwelt und danach aus Partien gegen sich selbst. Das Training läuft in Python auf dem
 eigenen Rechner (`ai/`), nicht auf dem Webspace.
 
-- [docs/NNet.md](docs/NNet.md): Architektur, Training, Ergebnisse und Protokoll der Netze, Plan für die 2. Generation
-- [docs/Wahrscheinlichkeitsberechnung.md](docs/Wahrscheinlichkeitsberechnung.md): Mathematik, statistik-agents und warum genaue Wahrscheinlichkeiten nicht reichen
+- [docs/NNet.md](docs/NNet.md): Architektur, Training, Ergebnisse und Protokoll der Netze
+- [docs/ML-Verfahren.md](docs/ML-Verfahren.md): Wie die KI lernt, erklärt ohne ML-Vorkenntnisse
+- [docs/Wahrscheinlichkeitsberechnung.md](docs/Wahrscheinlichkeitsberechnung.md): Mathematik, statistik-v1 und -v2 und warum genaue Wahrscheinlichkeiten nicht reichen
 - [docs/Brettspielwelt.md](docs/Brettspielwelt.md): Herkunft und Auswahl der Partien
+- [docs/Literatur.md](docs/Literatur.md): Studienarbeiten und Auswertungen zu Tichu und verwandten Spielen und was wir davon mitnehmen
 
 ## Offene Punkte
 

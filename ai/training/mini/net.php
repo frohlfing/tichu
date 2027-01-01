@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Mini-Netz: bewertet die Lage nach jedem erlaubten Zug, gespielt wird der beste. Alles andere (Ansagen, Schupfen,
+ * Mini-Netz: bewertet die Spielsituation nach jedem erlaubten Zug, gespielt wird der beste. Alles andere (Ansagen, Schupfen,
  * Wunsch, Drache, Bomben außer der Reihe) entscheidet die KI aus agent.php. Aufbau und Ergebnisse: docs/NNet.md.
  */
 
@@ -48,7 +48,7 @@ function net_value(array $net, array $values): float
 }
 
 /**
- * Alle erlaubten Züge mit den 86 Merkmalen der Lage danach. Benutzt nur, was der Spieler weiß.
+ * Alle erlaubten Züge mit den 86 Merkmalen der Spielsituation danach. Benutzt nur, was der Spieler weiß.
  * @param array $game Spielstand
  * @param int $player Spieler am Zug
  * @return array{string[], float[]}[] Je Zug Karten und Merkmale

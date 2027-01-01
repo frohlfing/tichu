@@ -32,6 +32,19 @@ function random_action(array $game, int $player): ?array
     };
 }
 
+// Notizzettel des Netzes: Offen ist der Wunsch nach einer Acht, die nur Spieler 3 hat
+$game = situation(['G6 S3 BK', 'S4 B4 R2', 'S9 S5 B5 GD', 'R8 S2 B3'], 0, ['wish' => 8]);
+foreach ([[0, 'G6'], [1, ''], [2, 'S9'], [3, ''], [0, ''], [1, ''], [2, null], [2, 'S5 B5'], [3, ''], [0, ''], [1, '']] as [$player, $play]) {
+    $game = $play === null ? apply_action($game, $player, 'take') : apply_action($game, $player, 'play', cards($play));
+}
+check('Notizen: worauf gepasst wurde', [['single0' => 9, 'pair0' => 5], ['single1' => 6, 'pair1' => 5], [], ['single1' => 9, 'pair1' => 5]],
+    $game['lowest']);
+check('Notizen: wer keine Acht hat', [8, 8, 8, 0], $game['without']); // Spieler 3 musste auf die Neun nicht bedienen
+$notes = array_keys(note_features($game, 2));
+sort($notes);
+check('Notizen als Merkmale', [494, 516, 551, 574, 607, 633, 658, 678], $notes);
+check('Höchste mögliche Farbbombe', [13, 0], [highest_flush(cards('S2 S3 S4 S5 S6 G9 GZ GB GD GK')), highest_flush(cards('S2 S3 S4 S5 G6 Dr'))]);
+
 // Bomben außer der Reihe
 $bomb = 'S7 B7 G7 R7';
 $long = 'S2 B3 S4 B6 S8 B9 SZ';
@@ -56,6 +69,51 @@ check('Tichu mit starker Hand', ['tichu', null], agent_action(situation([$strong
 check('Kein Tichu mit schwacher Hand', 'play', agent_action(situation([$weak, ...$others], 0), 0)[0]);
 check('Kein Tichu nach einer fremden Ansage', 'play',
     agent_action(situation([$strong, ...$others], 0, ['announcements' => [0, 1, 0, 0]]), 0)[0]);
+if (load_net()) {
+    $partner = ['announcements' => [0, 0, 1, 0]];
+    check('Netz: Tichu mit starker Hand', 'tichu', net_play(situation([$strong, ...$others], 0), 0)[0]);
+    check('Netz: kein Tichu nach einer Ansage des Partners', 'play',
+        net_play(situation([$strong, ...$others], 0, $partner), 0)[0]);
+    $eight = 'Dr Ph SA BA GA RA SK BK';
+    check('Netz: großes Tichu mit starker Hand', true, net_grand(situation([$eight, ...$others], 0, ['phase' => 'schupf']), 0));
+    check('Netz: kein großes Tichu nach einer Ansage des Partners', false,
+        net_grand(situation([$eight, ...$others], 0, ['phase' => 'schupf'] + $partner), 0));
+}
+
+// Probespieler
+select_net('tichu-316k-v3');
+$game = start_round(new_game());
+while ($game['phase'] === 'schupf') {
+    $player = array_key_first(pending_actions($game));
+    $game = apply_action($game, $player, ...net_action($game, $player));
+}
+for ($step = 0; $step < 12 && $game['turn'] >= 0; $step++) {
+    $player = $game['turn'];
+    if (needs_trials($game, $player)) {
+        $world = redeal($game, $player);
+        check('Probespieler: eigene Karten bleiben', $game['hands'][$player], $world['hands'][$player]);
+        check('Probespieler: Kartenzahlen bleiben', array_map(count(...), $game['hands']), array_map(count(...), $world['hands']));
+        check('Probespieler: dieselben Karten im Spiel', sort_cards(array_merge(...$game['hands'])), sort_cards(array_merge(...$world['hands'])));
+        foreach ($game['given'][$player] as $i => $card) {
+            $taker = ($player + 1 + $i) % 4;
+            check('Probespieler: kennt seine Schupfkarte', in_array($card, $game['hands'][$taker], true), in_array($card, $world['hands'][$taker], true));
+        }
+        check('Probespieler: ohne Zeit wie das Netz', [net_play($game, $player)[0], 0],
+            [($play = montecarlo_play($game, $player, 30, 0.0))[0][0], $play[1]]);
+        [$action, $trials] = montecarlo_play($game, $player, 8, 20.0);
+        check('Probespieler: hält die Zahl der Probespiele ein', true, $trials > 0 && $trials <= 8);
+        check('Probespieler: erlaubter Zug', '', (function () use ($game, $player, $action) {
+            try {
+                apply_action($game, $player, ...$action);
+                return '';
+            } catch (GameException $e) {
+                return $e->getMessage();
+            }
+        })());
+    }
+    $game = apply_action($game, $player, ...net_action($game, $player));
+}
+select_net(DEFAULT_NET);
 
 // Aufgezeichnete Entscheidungen
 $kinds = [];

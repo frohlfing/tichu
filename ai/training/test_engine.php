@@ -2,7 +2,7 @@
 
 /**
  * Spielt Runden mit der KI aus agent.php und schreibt jede Entscheidung als JSON-Zeile, zum Vergleich mit lib/engine.py.
- * Wird von test_engine.py aufgerufen: php test_engine.php <Sekunden> <Startzahl>
+ * Wird von test_engine.py aufgerufen: php test_engine.php <Sekunden> <Startzahl> <Netz>
  */
 
 require_once __DIR__ . '/../../public/api/lib/agent.php';
@@ -10,13 +10,15 @@ require_once __DIR__ . '/../../public/api/lib/agent.php';
 $numbers = array_flip(array_keys(CARD_RANKS));
 $code = fn(array $cards) => array_map(fn($card) => $numbers[$card], $cards);
 mt_srand((int)$argv[2]);
+select_net($argv[3]);
 $end = microtime(true) + (float)$argv[1];
 while (microtime(true) < $end) {
     $deck = array_keys(CARD_RANKS);
     shuffle($deck);
-    $game = start_round(['score' => []], $deck);
+    $before = [5 * mt_rand(-60, 199), 5 * mt_rand(-60, 199)]; // Stand der Partie
+    $game = start_round(['score' => [$before]], $deck);
     $steps = [];
-    while (!$game['score']) {
+    while (count($game['score']) === 1) {
         $pending = pending_actions($game);
         // Zuerst alle, die nur eine Bombe werfen könnten.
         foreach ([...array_diff([0, 1, 2, 3], array_keys($pending)), ...array_keys($pending)] as $player) {
@@ -33,7 +35,7 @@ while (microtime(true) < $end) {
                 continue;
             }
             [$action, $value] = $step;
-            // Hin und wieder ein zufälliger Zug, damit auch ungewöhnliche Lagen vorkommen.
+            // Hin und wieder ein zufälliger Zug, damit auch ungewöhnliche Spielsituationen vorkommen.
             $played = $value;
             if ($action === 'play' && ($pending[$player] ?? '') === 'play' && mt_rand(0, 9) === 0) {
                 $options = playable_for($game, $player);
@@ -60,5 +62,5 @@ while (microtime(true) < $end) {
             break;
         }
     }
-    echo json_encode([$code($deck), $steps, $game['score'][0]]), "\n";
+    echo json_encode([$code($deck), $steps, $game['score'][1], $before]), "\n";
 }

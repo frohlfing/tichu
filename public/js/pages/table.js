@@ -5,23 +5,33 @@
  * Seiten des Tischs: 0 = unten (der Spieler selbst), 1 = rechts, 2 = oben (Partner), 3 = links.
  */
 
+import {DRAGON_KEY, openDragon} from '../dialogs/dragon.js';
+import {OPTIONS_KEY, openOptions, updateOptions} from '../dialogs/options.js';
+import {openReport, REPORT_KEY} from '../dialogs/report.js';
+import {openResult, RESULT_KEY} from '../dialogs/result.js';
+import {openWish, WISH_KEY, WISHES} from '../dialogs/wish.js';
+import {isAutoOffered} from '../lib/auto.js';
 import {act} from '../lib/connection.js';
-import {isMuted, playSound, setMuted} from '../lib/sound.js';
+import {formatRating, formatScore, total} from '../lib/score.js';
+import {playSound} from '../lib/sound.js';
 import {delay, explode, flash, fly} from '../ui/animation.js';
 import {createBacks, createCard} from '../ui/cards.js';
-import {closeOverlay, openOverlay, showToast} from '../ui/overlay.js';
+import {closeOverlay, isOverlayOpen, showToast} from '../ui/overlay.js';
 
 /** @typedef {import('../lib/api.js').Table} Table */
 /** @typedef {import('../lib/api.js').Game} Game */
 
-/** Beschriftung der Wünsche ab Rang 2. */
-const WISHES = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
-
 /** Haben sich mehr Züge angesammelt (Rückkehr nach einer Störung), entfallen die Animationen. */
 const MAX_REPLAY = 10;
 
+/** So lange wartet der Tichu-Knopf auf das zweite Drücken, in Millisekunden. */
+const ASK_TIME = 5000;
+
 const scoreDisplay = document.getElementById('score');
-const muteButton = document.getElementById('muteBtn');
+const autoButton = document.getElementById('autoBtn');
+const reportButton = document.getElementById('reportBtn');
+const pauseHint = document.getElementById('pause');
+const optionsButton = document.getElementById('optionsBtn');
 const passButton = document.getElementById('passBtn');
 const tichuButton = document.getElementById('tichuBtn');
 const playButton = document.getElementById('playBtn');
@@ -46,17 +56,35 @@ let schupf = [null, null, null];
 /** Ob die erhaltenen Karten noch offen liegen, bis der Spieler sie aufnimmt. */
 let isReceivedOpen = false;
 
+/** Läuft, solange der Tichu-Knopf nachfragt, weil der Partner schon angesagt hat; sonst 0. */
+let askTimer = 0;
+
+/** Läuft, solange der Tichu-Knopf gehalten wird; sonst 0. */
+let holdTimer = 0;
+
+/** Zeiten des Tischs in Sekunden. @type {Object<string, number>} */
+let times = {};
+
 sides[0].hand.addEventListener('click', e => selectCard(e.target.dataset.card));
 sides[0].schupf.addEventListener('click', e => useSchupfPlace(e.target.closest('.schupfplace')));
-muteButton.addEventListener('click', () => {
-    setMuted(!isMuted());
-    drawMuteButton();
-});
+autoButton.addEventListener('click', () => send('auto', !table.seats[table.you].auto));
+reportButton.addEventListener('click', () => send('report', true));
+optionsButton.addEventListener('click', () => openOptions(table, () => {
+    if (!table) return;
+    drawButtons();
+    drawDialogs();
+}));
 passButton.addEventListener('click', () => runButton(passButton));
-tichuButton.addEventListener('click', () => runButton(tichuButton));
+tichuButton.addEventListener('pointerdown', startHold);
+tichuButton.addEventListener('keydown', e => {
+    if (!e.repeat && (e.key === ' ' || e.key === 'Enter')) startHold();
+});
+for (const type of ['pointerup', 'pointerleave', 'pointercancel', 'keyup', 'blur']) {
+    tichuButton.addEventListener(type, releaseHold);
+}
+tichuButton.addEventListener('contextmenu', e => e.preventDefault()); // Langes Drücken öffnet es auf Handys.
 playButton.addEventListener('click', () => runButton(playButton));
 bombButton.addEventListener('click', () => selectCards(table.game.bomb));
-drawMuteButton();
 
 /**
  * Zeigt den Spieltisch.
@@ -66,6 +94,7 @@ drawMuteButton();
 export async function showGame(next) {
     const before = table?.name === next.name && table.you === next.you ? table.game : null;
     const game = next.game;
+    times = next.options.times;
     const isSameRound = before && roundOf(before) === roundOf(game) && before.log.length <= game.log.length;
     if (!isSameRound) {
         selected.clear();
@@ -83,11 +112,15 @@ export async function showGame(next) {
             for (const entry of news) await replay(entry, next.you);
         }
     }
+    if (next.seats[next.you].auto) {
+        schupf = [null, null, null];
+        isReceivedOpen = false;
+    }
     table = next;
     draw();
     if (isSameRound && before.score.length < game.score.length) {
         playSound('score');
-        await flash(scoreDisplay);
+        await flash(scoreDisplay, times.score * 1000);
     }
 }
 
@@ -97,7 +130,8 @@ export async function showGame(next) {
  */
 export function resetGame() {
     table = null;
-    for (const key of ['wish', 'dragon', 'result']) closeOverlay(key);
+    stopHold();
+    for (const key of [WISH_KEY, DRAGON_KEY, RESULT_KEY, OPTIONS_KEY, REPORT_KEY]) closeOverlay(key);
 }
 
 /**
@@ -112,7 +146,7 @@ function roundOf(game) {
 /**
  * Baut den Bereich eines Spielers auf.
  * @param {number} side Seite des Tischs
- * @returns {{name: HTMLElement, icon: HTMLImageElement, hand: HTMLElement, trick: HTMLElement, schupf: HTMLElement}}
+ * @returns {{name: HTMLElement, tilo: HTMLElement, icon: HTMLImageElement, hand: HTMLElement, trick: HTMLElement, schupf: HTMLElement}}
  */
 function createSide(side) {
     const area = document.createElement('div');
@@ -120,11 +154,13 @@ function createSide(side) {
     area.innerHTML = '<div class="trick"></div>'
         + '<div class="schupf"><div class="schupfplace"></div><div class="schupfplace"></div>'
         + '<div class="schupfplace"></div></div>'
-        + '<div class="player"><img class="tichuicon" alt="" hidden><span class="playername"></span></div>'
+        + '<div class="player"><img class="tichuicon" alt="" hidden><div class="playerlabel">'
+        + '<span class="playername"></span><small class="tilo"></small></div></div>'
         + '<div class="hand"></div>';
     document.getElementById('area').append(area);
     return {
         name: area.querySelector('.playername'),
+        tilo: area.querySelector('.tilo'),
         icon: area.querySelector('.tichuicon'),
         hand: area.querySelector('.hand'),
         trick: area.querySelector('.trick'),
@@ -154,16 +190,17 @@ async function replay({player, action, value}, you) {
 
         case 'play':
             if (!value.length) break;
+            removeFromHand(side, value); // zuerst, sonst wären die Karten kurz doppelt zu sehen
             addTurn(side, value);
             if (isBomb(value)) {
                 playSound('bomb');
-                await explode();
+                await explode(times.bomb * 1000);
             } else {
                 playSound(`play${side}`);
-                await delay(250);
+                await delay(times.play * 1000);
             }
             if (value[0] === 'Hu') {
-                await delay(400);
+                await delay(times.dog * 1000);
                 await takeTrick((side + 2) % 4);
             }
     }
@@ -186,7 +223,7 @@ async function exchange() {
             flights.push({element: card, from, to, target: to ? undefined : sides[0].schupf.children[3 - from]});
         });
     }
-    await fly(flights);
+    await fly(flights, times.flight * 1000);
 }
 
 /**
@@ -196,7 +233,8 @@ async function exchange() {
  */
 async function takeTrick(to) {
     playSound('take');
-    await fly(sides.flatMap(({trick}, from) => [...trick.children].map(element => ({element, from, to}))));
+    await fly(sides.flatMap(({trick}, from) => [...trick.children].map(element => ({element, from, to}))),
+        times.flight * 1000);
 }
 
 /**
@@ -221,15 +259,20 @@ function draw() {
         if (!game.hand.includes(card)) selected.delete(card);
     }
     scoreDisplay.textContent = formatScore(total(game.score), you);
-    sides.forEach(({name, icon, trick}, side) => {
+    sides.forEach(({name, tilo, icon, trick}, side) => {
         const player = (you + side) % 4;
         const seat = seats[player];
-        name.textContent = seat.state === 'here' ? seat.name : (seat.name ? `${seat.name} (KI)` : 'KI');
+        const isHuman = seat.state === 'here' && !seat.auto;
+        name.textContent = isHuman ? seat.name : (seat.name ? `${seat.name} (KI)` : 'KI');
         name.classList.toggle('current', game.pending[player] !== '');
+        tilo.textContent = seat.rating ? formatRating(seat.rating) : '';
         icon.hidden = !game.announcements[player];
         icon.src = `images/${game.announcements[player] === 2 ? 'grandtichuicon' : 'tichuicon'}.webp`;
         trick.replaceChildren();
-        if (side) sides[side].hand.replaceChildren(...createBacks(game.counts[player]));
+        if (side) {
+            const cards = game.hands?.[player].map(createCard) ?? createBacks(game.counts[player]);
+            sides[side].hand.replaceChildren(...cards);
+        }
     });
     for (const {player, cards} of game.trick) {
         if (cards.length) addTurn((player - you + 4) % 4, cards);
@@ -253,6 +296,18 @@ function addTurn(side, cards) {
     turn.className = 'turn last';
     turn.append(...cards.map(createCard));
     sides[side].trick.append(turn);
+}
+
+/**
+ * Nimmt gespielte Karten aus der gezeichneten Hand, verdeckte vom Ende.
+ * @param {number} side Seite des Spielers
+ * @param {string[]} cards Karten
+ * @returns {void}
+ */
+function removeFromHand(side, cards) {
+    const inHand = [...sides[side].hand.children];
+    const played = inHand.filter(({dataset}) => cards.includes(dataset.card));
+    for (const element of played.length ? played : inHand.slice(-cards.length)) element.remove();
 }
 
 /**
@@ -295,18 +350,36 @@ function drawHand() {
  * @returns {void}
  */
 function drawButtons() {
-    const {you, game} = table;
-    const pending = game.pending[you];
+    const {you, game, options} = table;
+    const isAuto = table.seats[you].auto;
+    const isWaiting = isAuto || table.reporter !== null; // Die Knöpfe zum Spielen sind gesperrt.
+    const pending = isWaiting ? '' : game.pending[you];
     const isGrand = pending === 'grand';
     const isMyTurn = pending === 'play';
     const cards = game.hand.filter(card => selected.has(card));
-    const isPlayable = cards.length > 0 && game.playable.some(entry => isSameSet(entry.split(' '), cards));
+    const isPlayable = !isWaiting && cards.length > 0 && game.playable.some(entry => isSameSet(entry.split(' '), cards));
 
     setButton(passButton, isGrand ? 'Weiter' : 'Passen', isGrand || (isMyTurn && !isReceivedOpen
         && game.playable.includes('')), () => send(isGrand ? 'grand' : 'play', isGrand ? false : []));
-    setButton(tichuButton, isGrand ? 'Großes Tichu' : 'Tichu', isGrand || game.canTichu,
-        () => (isGrand ? send('grand', true) : send('tichu')));
-    bombButton.hidden = !game.bomb.length || isReceivedOpen;
+    const hasPartnerAnnounced = game.announcements[(you + 2) % 4] > 0;
+    const canAnnounce = !isWaiting && (isGrand || game.canTichu) && !(hasPartnerAnnounced && options.blockTichu);
+    const mustAsk = canAnnounce && hasPartnerAnnounced;
+    if (!mustAsk) stopAsking();
+    setButton(tichuButton, askTimer ? 'Trotzdem?' : isGrand ? 'Großes Tichu' : 'Tichu', canAnnounce, () => {
+        if (mustAsk && !askTimer) {
+            askAgain();
+            return;
+        }
+        stopAsking();
+        void (isGrand ? send('grand', true) : send('tichu'));
+    });
+    if (!canAnnounce) stopHold();
+    bombButton.hidden = isWaiting || !game.bomb.length || isReceivedOpen;
+    // An einem zweiten Gerät kann die Automatik laufen, ohne dass die Option dort an ist.
+    autoButton.hidden = !isAutoOffered() && !isAuto;
+    autoButton.ariaPressed = String(isAuto);
+    autoButton.disabled = false;
+    reportButton.disabled = table.reporter !== null;
 
     if (pending === 'schupf') {
         setButton(playButton, 'Schupfen', schupf.every(Boolean), () => send('schupf', schupf.toReversed()));
@@ -322,6 +395,65 @@ function drawButtons() {
     } else {
         setButton(playButton, !isMyTurn && isPlayable ? 'Bomben' : 'Spielen', isPlayable, () => send('play', cards));
     }
+}
+
+/**
+ * Lässt den Tichu-Knopf nachfragen: Der Partner hat schon angesagt, und nur einer kann als Erster fertig werden.
+ * Ohne zweites Drücken gilt nach ein paar Sekunden wieder die gewöhnliche Beschriftung.
+ * @returns {void}
+ */
+function askAgain() {
+    askTimer = setTimeout(() => {
+        stopAsking();
+        if (table) drawButtons();
+    }, ASK_TIME);
+    showToast('Dein Partner hat schon Tichu angesagt. Zum Ansagen noch einmal länger drücken.');
+    drawButtons();
+}
+
+/**
+ * Beendet die Nachfrage am Tichu-Knopf.
+ * @returns {void}
+ */
+function stopAsking() {
+    clearTimeout(askTimer);
+    askTimer = 0;
+}
+
+/**
+ * Beginnt das Halten des Tichu-Knopfs. Erst wenn er lange genug gedrückt ist, gilt die Ansage; so sagt niemand aus
+ * Versehen Tichu.
+ * @returns {void}
+ */
+function startHold() {
+    if (tichuButton.disabled) return;
+    stopHold();
+    tichuButton.style.setProperty('--hold', `${times.hold}s`);
+    tichuButton.classList.add('holding');
+    holdTimer = setTimeout(() => {
+        stopHold();
+        runButton(tichuButton);
+    }, times.hold * 1000);
+}
+
+/**
+ * Der Tichu-Knopf wurde losgelassen: War es zu früh, erscheint ein Hinweis.
+ * @returns {void}
+ */
+function releaseHold() {
+    if (!holdTimer) return;
+    stopHold();
+    showToast('Bitte länger drücken, um Tichu anzusagen.');
+}
+
+/**
+ * Beendet das Halten des Tichu-Knopfs.
+ * @returns {void}
+ */
+function stopHold() {
+    clearTimeout(holdTimer);
+    holdTimer = 0;
+    tichuButton.classList.remove('holding');
 }
 
 /**
@@ -352,43 +484,34 @@ function runButton(button) {
  * @returns {void}
  */
 function drawDialogs() {
-    const {you, game} = table;
-    if (game.pending[you] === 'wish') {
-        openOverlay('wish', 'Wunsch', [], WISHES.map((label, i) => ({label, onClick: () => send('wish', i + 2)})));
-    } else {
-        closeOverlay('wish');
+    const {you, game, options} = table;
+    const isReporter = table.reporter === you;
+    pauseHint.hidden = table.reporter === null || isReporter;
+    if (!pauseHint.hidden) {
+        pauseHint.textContent = `${table.seats[table.reporter].name} notiert ein Fehlverhalten der KI. `
+            + 'Danach geht es weiter.';
     }
-    if (game.pending[you] === 'dragon') {
-        openOverlay('dragon', 'Drachen verschenken', [], [
-            {label: 'Links', onClick: () => send('dragon', (you + 3) % 4)},
-            {label: 'Rechts', onClick: () => send('dragon', (you + 1) % 4)},
-        ]);
-    } else {
-        closeOverlay('dragon');
+    if (isReporter) {
+        openReport(table, () => {
+            if (table && table.reporter !== you) drawDialogs();
+        });
     }
-    if (game.phase === 'roundover') {
-        openOverlay('result', 'Runde beendet', [
-            `Diese Runde: ${formatScore(game.score.at(-1), you)}`,
-            `Gesamt: ${formatScore(total(game.score), you)}`,
-            'Gleich geht es weiter.',
-        ], [{label: 'Ok', onClick: () => {}}]);
-    } else if (game.phase === 'gameover') {
-        const [ours, theirs] = ownFirst(total(game.score), you);
-        openOverlay('result', ours > theirs ? 'Gewonnen!' : 'Verloren', [
-            `Diese Runde: ${formatScore(game.score.at(-1), you)}`,
-            `Endstand: ${ours} : ${theirs}`,
-        ], [{label: 'Zur Lobby', onClick: () => dispatchEvent(new Event('tichu:lobby'))}]);
-    } else {
-        closeOverlay('result');
+    if (isOverlayOpen(OPTIONS_KEY)) {
+        updateOptions(table); // Die übrigen Dialoge warten, bis er geschlossen ist.
+        return;
     }
-}
-
-/**
- * Beschriftet den Knopf für die Töne.
- * @returns {void}
- */
-function drawMuteButton() {
-    muteButton.textContent = isMuted() ? 'Ton an' : 'Ton aus';
+    // Der Dialog bleibt auch offen, wenn das Spiel inzwischen weiterging, weil die Verbindung weg war.
+    if (isOverlayOpen(REPORT_KEY)) return;
+    const pending = table.seats[you].auto || table.reporter !== null ? '' : game.pending[you];
+    if (pending === 'wish') openWish(options.forceWish, rank => send('wish', rank));
+    else closeOverlay(WISH_KEY);
+    if (pending === 'dragon') openDragon(side => send('dragon', (you + side) % 4));
+    else closeOverlay(DRAGON_KEY);
+    if (game.phase === 'roundover' || game.phase === 'gameover') {
+        openResult(table, () => dispatchEvent(new Event('tichu:lobby')));
+    } else {
+        closeOverlay(RESULT_KEY);
+    }
 }
 
 // --- Bedienung ---
@@ -444,7 +567,7 @@ function useSchupfPlace(place) {
  * @returns {Promise<void>}
  */
 async function send(action, value) {
-    for (const button of [passButton, tichuButton, playButton]) button.disabled = true;
+    for (const button of [passButton, tichuButton, playButton, autoButton, reportButton]) button.disabled = true;
     const sentFrom = table;
     try {
         await act(action, value, table.game.move);
@@ -465,33 +588,4 @@ async function send(action, value) {
  */
 function isSameSet(a, b) {
     return a.length === b.length && a.every(card => b.includes(card));
-}
-
-/**
- * Summe aller Runden.
- * @param {number[][]} score Ergebnis je Runde
- * @returns {number[]} Punkte von Team 0 und Team 1
- */
-function total(score) {
-    return score.reduce(([a, b], [c, d]) => [a + c, b + d], [0, 0]);
-}
-
-/**
- * Stellt das eigene Team nach vorn.
- * @param {number[]} points Punkte von Team 0 und Team 1
- * @param {number} you eigener Platz
- * @returns {number[]} eigene Punkte und die der Gegner
- */
-function ownFirst([team0, team1], you) {
-    return you % 2 ? [team1, team0] : [team0, team1];
-}
-
-/**
- * Formatiert Punkte, das eigene Team zuerst.
- * @param {number[]} points Punkte von Team 0 und Team 1
- * @param {number} you eigener Platz
- * @returns {string} z. B. "440 : 300"
- */
-function formatScore(points, you) {
-    return ownFirst(points, you).join(' : ');
 }

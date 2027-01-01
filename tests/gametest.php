@@ -74,6 +74,8 @@ check('Eigenen Stich bomben', 1, $own['turn']);
 $game = run(situation(['Ma S2', 'S8 S9', 'S3 B8', 'S4 S7'], 0), [[0, 'play', 'Ma']]);
 check('Erst wünschen', [0 => 'wish'], pending_actions($game));
 check('Kein Wunsch nach dem Drachen', true, is_refused($game, 0, 'wish', 15));
+$free = run($game, [[0, 'wish', 0]]);
+check('Verzicht auf den Wunsch', [0, 'play', 1], [$free['wish'], $free['phase'], $free['turn']]);
 $game = run($game, [[0, 'wish', 8]]);
 check('Wunsch: keine andere Karte', true, is_refused($game, 1, 'play', ['S9']));
 check('Wunsch: nicht passen', true, is_refused($game, 1, 'play', []));
@@ -93,6 +95,7 @@ $fourteen = 'Ma S2 S3 S4 S6 S7 B8 B9 BZ BB GD GK GA RA';
 $game = situation([$fourteen, 'S8 S9', 'S5 B5', 'G5 R5'], 0);
 check('Tichu vor der ersten Karte', 1, apply_action($game, 0, 'tichu')['announcements'][0]);
 check('Tichu nach der ersten Karte', true, is_refused(run($game, [[0, 'play', 'S2']]), 0, 'tichu'));
+check('Tichu, obwohl schon jemand fertig ist', true, is_refused(situation([$fourteen, '', 'S5 B5', 'G5 R5'], 0, ['finished' => [1]]), 0, 'tichu'));
 
 // Wertung
 $game = run(situation(['S5', 'SZ SK', '', 'Dr'], 0, ['points' => [0, 10, 15, 5], 'announcements' => [1, 0, 2, 0]]),

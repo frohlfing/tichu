@@ -5,6 +5,7 @@
  * einer dauernd wartenden Anfrage. Zwischendurch reißt die Verbindung ab, Clients gehen und kommen zurück. Gestörte
  * Anfragen (Verbindung weg, HTTP 5xx) wiederholt der Client wie der Browser und zählt sie. Hinterlässt
  * auf dem Server Tische namens "test …"; sie verschwinden von selbst (TABLE_LIFETIME).
+ * Beendete Partien werden wie echte aufgezeichnet und für „Spieler 0“ bis „Spieler 3“ gewertet (data/online/).
  *
  * Aufruf: php tests/apitest.php <URL von table.php> [Sekunden] [Tische]
  *         Ausgabe: Fehler, am Ende die Zahlen; Rückgabewert 1 bei Fehlern.

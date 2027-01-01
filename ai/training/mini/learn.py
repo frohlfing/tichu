@@ -1,6 +1,6 @@
 """
-Mini-Netz trainieren: Selbstspiel in PHP, Lernen mit NumPy, Messen gegen den heuristik-agent. Aufbau und Ergebnisse stehen in
-docs/NNet.md. Netze und Lagen landen in data/training/mini-8k-v1/.
+Mini-Netz trainieren: Selbstspiel in PHP, Lernen mit NumPy, Messen gegen den heuristik-v1. Aufbau und Ergebnisse stehen in
+docs/NNet.md. Netze und Spielsituationen landen in data/training/mini-8k-v1/.
 
 Aufruf: python ai/training/mini/learn.py [--rounds 5] [--play 150] [--measure 60] [--processes 9] [--php php]
         python ai/training/mini/learn.py --only-measure data/training/mini-8k-v1/n5.json
@@ -17,13 +17,13 @@ HERE = Path(__file__).parent
 """Ordner dieses Skripts."""
 
 DATA = HERE.parents[2] / "data/training/mini-8k-v1"
-"""Ablage der Netze (n1.json, …) und Lagen (d1-0.bin, …)."""
+"""Ablage der Netze (n1.json, …) und Spielsituationen (d1-0.bin, …)."""
 
 SIZES = [86, 64, 32, 1]
 """Knoten je Schicht."""
 
 EPOCHS, BATCH, RATE = 14, 512, 0.0015
-"""Durchgänge, Lagen je Schritt, anfängliche Lernrate."""
+"""Durchgänge, Spielsituationen je Schritt, anfängliche Lernrate."""
 
 
 def run_php(args, script: str, params) -> list:
@@ -46,7 +46,7 @@ def run_php(args, script: str, params) -> list:
 
 def measure(args, net: Path) -> None:
     """
-    Misst ein Netz gegen den heuristik-agent und gibt das Ergebnis aus.
+    Misst ein Netz gegen den heuristik-v1 und gibt das Ergebnis aus.
 
     :param args: Aufrufparameter.
     :param net: Datei mit dem Netz.
@@ -55,14 +55,14 @@ def measure(args, net: Path) -> None:
     count, total, squares = map(sum, zip(*results))
     mean = total / count
     print(f"{net.stem}: {mean:+.1f} ± {((squares / count - mean ** 2) / count) ** 0.5:.1f} Punkte je Runde gegen die "
-          f"heuristik-agent ({count} Verteilungen)", flush=True)
+          f"heuristik-v1 ({count} Verteilungen)", flush=True)
 
 
 def train(files: list, target: Path) -> None:
     """
     Trainiert ein Netz von vorn (Adam, quadratischer Fehler) und speichert den besten Stand.
 
-    :param files: Dateien mit Lagen; die letzten 8 % jeder Datei dienen zur Kontrolle.
+    :param files: Dateien mit Spielsituationen; die letzten 8 % jeder Datei dienen zur Kontrolle.
     :param target: Datei für das Netz.
     """
     parts = [np.fromfile(file, "<f4").reshape(-1, SIZES[0] + 1) for file in files]
@@ -110,7 +110,7 @@ def train(files: list, target: Path) -> None:
             best = loss
             target.write_text(json.dumps([[np.round(params[i], 5).tolist(), np.round(params[layers + i], 5).tolist()]
                                           for i in range(layers)]), encoding="utf-8")
-    print(f"{target.stem}: {len(learn)} Lagen, erklärt {100 * (1 - best / variance):.1f} % der Schwankung", flush=True)
+    print(f"{target.stem}: {len(learn)} Spielsituationen, erklärt {100 * (1 - best / variance):.1f} % der Schwankung", flush=True)
 
 
 def main() -> None:

@@ -9,9 +9,24 @@
  * @property {string} name Name des Tischs
  * @property {number} you eigener Platz (0 bis 3)
  * @property {number} host Platz des Gastgebers
- * @property {{name: string, state: string}[]} seats Plätze; state: here, away, left oder free
+ * @property {{name: string, state: string, auto: boolean, rating: ?Rating}[]} seats Plätze; state: here, away, left oder
+ *     free; auto: die KI zieht für den Spieler
+ * @property {?{reason: string, changes: ?{name: string, before: number, after: number}[]}} rated Wertung nach der Partie: Tilo vorher und
+ *     nachher je Platz (null = nicht gewertet) oder der Grund, warum sie nicht zählt
+ * @property {{openHands: boolean, forceWish: boolean, blockTichu: boolean, net: string, times: Object<string, number>}} options
+ *     Einstellungen (DEFAULT_OPTIONS in api/lib/tables.php), Zeiten in Sekunden
+ * @property {string[]} nets Namen der KIs, aus denen der Gastgeber wählen kann (options.net)
+ * @property {?number} reporter Platz des Spielers, der gerade ein Fehlverhalten notiert; so lange ruht das Spiel
  * @property {?Game} game Spielstand, null vor der ersten Partie
  * @property {string} [session] nur nach "join": weist den Spieler künftig aus
+ */
+
+/**
+ * Spielstärke (api/lib/ratings.php).
+ * @typedef {Object} Rating
+ * @property {number} tilo 0 bis 100
+ * @property {string} level Name der Stufe
+ * @property {boolean} provisional ob erst wenige Partien gewertet sind
  */
 
 /**
@@ -36,6 +51,7 @@
  * @property {string[]} suggestion
  * @property {string[]} bomb
  * @property {boolean} canTichu
+ * @property {?string[][]} hands alle Handkarten, null ohne offene Handkarten
  */
 
 /**

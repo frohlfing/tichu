@@ -6,11 +6,15 @@
  * Felder eines Tischs:
  *   version  zählt jede sichtbare Änderung
  *   name     Name des Tischs
- *   seats    vier Plätze, null = frei, sonst {name, session, state, joined}; state ist here (Mensch spielt), away
- *            (Verbindung verloren) oder left (gegangen)
+ *   seats    vier Plätze, null = frei, sonst {name, session, state, joined, auto}; state ist here (Mensch spielt), away
+ *            (Verbindung verloren) oder left (gegangen); auto: Die KI zieht für ihn, bis er es wieder ausschaltet
  *   seen     je Platz die Zeit der letzten Anfrage
  *   nextAt   Zeit, zu der es von selbst weitergeht (KI, Stich abräumen, nächste Runde), 0 = nichts geplant
+ *   options  Einstellungen des Tischs (DEFAULT_OPTIONS)
  *   game     Spielstand (game.php) oder null vor der ersten Partie
+ *   record   Aufzeichnung der laufenden Runde (records.php), null vor der ersten Partie
+ *   rating   Buchführung für die Wertung der Partie und danach ihr Ergebnis (ratings.php), null vor der ersten Partie
+ *   reporter Platz des Spielers, der gerade ein Fehlverhalten notiert, sonst null; so lange ruht das Spiel
  *
  * Wo kein Mensch spielt, spielt die KI. Während einer Partie bleibt der Platz für den Menschen reserviert: Mit seiner
  * Session oder seinem Namen löst er die KI wieder ab.
@@ -20,6 +24,8 @@
  */
 
 require_once __DIR__ . '/agent.php';
+require_once __DIR__ . '/ratings.php';
+require_once __DIR__ . '/records.php';
 
 /**
  * Ordner der Tische.
@@ -58,6 +64,45 @@ const CHECK_INTERVAL = 200_000;
  */
 const TABLE_LIFETIME = 7 * 86400;
 
+/**
+ * Längster Text einer Meldung.
+ * @var int Zeichen
+ */
+const MAX_REPORT_LENGTH = 2000;
+
+/**
+ * Einstellungen eines neuen Tischs; ändern darf sie der Gastgeber, auch während einer Partie.
+ *
+ *   openHands   allen am Tisch alle Handkarten offen zeigen
+ *   forceWish   Hausregel: Wer den Mah Jong spielt, muss sich etwas wünschen
+ *   blockTichu  Hausregel: kein Tichu, wenn der Partner schon angesagt hat
+ *   net         Netz, mit dem die KI spielt (net_names() in net.php)
+ *   times       Zeiten in Sekunden. Der Server braucht think (Denkzeit der KI im Mittel), take (Stich bleibt liegen, Zeit
+ *               für eine Bombe) und result (Abrechnung einer Runde), der Browser play (nach jedem Zug), dog (nach dem Hund),
+ *               flight (Karten fliegen), bomb und score (Effekte) und hold (Tichu-Knopf halten)
+ * @var array
+ */
+const DEFAULT_OPTIONS = [
+    'openHands' => false,
+    'forceWish' => true,
+    'blockTichu' => false,
+    'net' => DEFAULT_NET,
+    'times' => ['think' => 1, 'take' => 2, 'result' => 15, 'play' => 0.25, 'dog' => 0.4, 'flight' => 0.8, 'bomb' => 0.8,
+        'score' => 0.5, 'hold' => 0.6],
+];
+
+/**
+ * So lange ist ein Tisch für die Anfrage reserviert, die für die KI vorausrechnet. Bricht sie ab, übernimmt danach eine andere.
+ * @var int Sekunden, mehr als MAX_THINKING
+ */
+const THINKING_RESERVED = 8;
+
+/**
+ * Längste einstellbare Zeit.
+ * @var int Sekunden
+ */
+const MAX_TIME = 60;
+
 /** Tisch oder Session gibt es nicht (mehr); der Spieler muss sich neu an den Tisch setzen. */
 class UnknownSessionException extends RuntimeException
 {
@@ -92,7 +137,21 @@ function read_table(string $name): array
     if (!is_array($table)) {
         throw new UnknownSessionException('Diesen Tisch gibt es nicht mehr.');
     }
-    return $table;
+    return with_defaults($table);
+}
+
+/**
+ * Ergänzt fehlende Felder, z. B. an einem Tisch aus einer älteren Fassung.
+ * @param array $table Tisch
+ * @return array Der Tisch
+ */
+function with_defaults(array $table): array
+{
+    $table['options'] = array_replace_recursive(DEFAULT_OPTIONS, $table['options'] ?? []);
+    if (!in_array($table['options']['net'], net_names(), true)) {
+        $table['options']['net'] = DEFAULT_NET; // die Datei ist nicht mehr da
+    }
+    return $table + ['record' => null, 'rating' => null, 'reporter' => null];
 }
 
 /**
@@ -122,8 +181,14 @@ function update_table(string $name, float $now, callable $change, bool $create =
             $before = ['version' => 0, 'name' => $name, 'seats' => [null, null, null, null], 'seen' => [0, 0, 0, 0],
                 'nextAt' => 0, 'game' => null];
         }
+        $before = with_defaults($before);
         $table = $change(mark_away($before, $now));
-        if ([$table['seats'], $table['game']] !== [$before['seats'], $before['game']]) {
+        // Wer beim Notieren verschwindet, hält das Spiel nicht länger auf.
+        if ($table['reporter'] !== null && ($table['seats'][$table['reporter']]['state'] ?? '') !== 'here') {
+            $table['reporter'] = null;
+        }
+        $visible = fn(array $table) => [$table['seats'], $table['options'], $table['game'], $table['reporter']];
+        if ($visible($table) !== $visible($before)) {
             $table['version']++;
             $table['nextAt'] = $now + step_pause($table);
         }
@@ -233,6 +298,10 @@ function visit_table(string $name, string $session, float $now): array
  *   leave  –       aufstehen; während einer Partie übernimmt sofort die KI, der Platz bleibt reserviert
  *   start  –       eine Partie beginnen (nur der Gastgeber)
  *   swap   int[]   zwei Plätze tauschen, nicht während einer Partie (nur der Gastgeber)
+ *   options  array  Einstellungen ändern, nur die genannten (nur der Gastgeber)
+ *   auto   bool    die KI für sich ziehen lassen oder wieder selbst spielen
+ *   report  bool|array  ein Fehlverhalten der KI notieren: true hält das Spiel an, false setzt es fort, {about, text}
+ *                  speichert die Meldung und setzt es fort
  *
  * @param string $name Name des Tischs
  * @param string $session Session des Spielers
@@ -252,13 +321,15 @@ function act(string $name, string $session, string $action, mixed $value, mixed 
         $table['seats'][$seat]['state'] = 'here';
         $table['seen'][$seat] = $now;
 
-        if (in_array($action, ['start', 'swap'], true)) {
-            if (find_host($table) !== $seat) {
-                throw new GameException('Das darf nur der Gastgeber.');
-            }
-            if (is_running($table)) {
-                throw new GameException('Die Partie läuft schon.');
-            }
+        if (in_array($action, ['start', 'swap', 'options'], true) && find_host($table) !== $seat) {
+            throw new GameException('Das darf nur der Gastgeber.');
+        }
+        if (in_array($action, ['start', 'swap'], true) && is_running($table)) {
+            throw new GameException('Die Partie läuft schon.');
+        }
+        $isTableAction = in_array($action, ['leave', 'swap', 'options', 'auto', 'report'], true);
+        if ($table['reporter'] !== null && !$isTableAction) {
+            throw new GameException('Das Spiel ruht, bis die Meldung geschrieben ist.');
         }
         switch ($action) {
             case 'leave':
@@ -270,11 +341,21 @@ function act(string $name, string $session, string $action, mixed $value, mixed 
                 return $table;
 
             case 'start':
-                $table['game'] = new_game();
-                return $table;
+                return start_recording([...$table, 'rating' => new_rating_log()], new_game());
 
             case 'swap':
                 return swap_seats($table, $value);
+
+            case 'options':
+                $table['options'] = change_options($table, $value);
+                return note_open_hands($table);
+
+            case 'auto':
+                $table['seats'][$seat]['auto'] = $value === true;
+                return $table;
+
+            case 'report':
+                return report($table, $seat, $value, $move, $now);
         }
 
         if (!$table['game']) {
@@ -287,10 +368,178 @@ function act(string $name, string $session, string $action, mixed $value, mixed 
         if (!$isRepeatable && $move !== move_number($table['game'])) {
             throw new GameException('Das Spiel ist schon weiter.');
         }
-        $table['game'] = apply_action($table['game'], $seat, $action, $value);
-        return $table;
+        check_house_rules($table, $seat, $action, $value);
+        return play_action($table, $seat, $action, $value, false, $now);
     });
     return [$table, $seat];
+}
+
+/**
+ * Beginnt eine Runde und ihre Aufzeichnung.
+ * @param array $table Tisch
+ * @param array $game Spielstand direkt nach dem Austeilen
+ * @return array Der Tisch
+ */
+function start_recording(array $table, array $game): array
+{
+    return [...$table, 'game' => $game, 'record' => new_record($game)];
+}
+
+/**
+ * Führt eine Aktion aus und zeichnet sie auf; die beendete Runde wird gespeichert.
+ * @param array $table Tisch mit laufender Partie
+ * @param int $seat Platz des Spielers
+ * @param string $action Aktion
+ * @param mixed $value Wert zur Aktion, ungeprüft
+ * @param bool $isAgent Ob die KI entschieden hat
+ * @param float $now Aktuelle Zeit
+ * @return array Der Tisch
+ * @throws GameException wenn die Aktion nicht erlaubt ist
+ */
+function play_action(array $table, int $seat, string $action, mixed $value, bool $isAgent, float $now): array
+{
+    $table['game'] = apply_action($table['game'], $seat, $action, $value);
+    $table = note_decider(note_open_hands($table), $seat, $action, $isAgent);
+    if ($table['record']) {
+        // Diese beiden brauchen keinen Wert; ein mitgeschickter ist ungeprüft.
+        $value = in_array($action, ['tichu', 'take'], true) ? null : $value;
+        $table['record']['actions'][] = ['player' => $seat, 'action' => $action, 'value' => $value, 'ai' => $isAgent];
+        if (in_array($table['game']['phase'], ['roundover', 'gameover'], true)) {
+            save_round($table, $now);
+        }
+    }
+    if ($table['rating'] && $table['game']['phase'] === 'gameover') {
+        try {
+            $table['rating']['result'] = finish_rating($table, $now);
+        } catch (RuntimeException $e) {
+            error_log("Tilo: {$e->getMessage()}"); // Daran soll das Ende der Partie nicht scheitern.
+            $table['rating']['result'] = ['reason' => 'Die Wertung ließ sich nicht speichern.', 'changes' => [null, null, null, null]];
+        }
+    }
+    return $table;
+}
+
+/**
+ * Merkt sich, wer entschieden hat; danach richtet sich, für wen die Partie zählt (finish_rating()).
+ * @param array $table Tisch mit laufender Partie
+ * @param int $seat Platz
+ * @param string $action Aktion
+ * @param bool $isAgent Ob die KI entschieden hat
+ * @return array Der Tisch
+ */
+function note_decider(array $table, int $seat, string $action, bool $isAgent): array
+{
+    if ($table['rating'] && $action !== 'take') { // Den Stich nimmt der Tisch, das entscheidet niemand.
+        $key = rating_key($isAgent ? $table['options']['net'] : $table['seats'][$seat]['name'], $isAgent);
+        $table['rating']['deciders'][$seat][$key] = ($table['rating']['deciders'][$seat][$key] ?? 0) + 1;
+    }
+    return $table;
+}
+
+/**
+ * Merkt sich, wenn in der laufenden Partie alle Karten offen liegen; dann zählt sie nicht.
+ * @param array $table Tisch
+ * @return array Der Tisch
+ */
+function note_open_hands(array $table): array
+{
+    if ($table['rating'] && $table['options']['openHands'] && is_running($table)) {
+        $table['rating']['isOpen'] = true;
+    }
+    return $table;
+}
+
+/**
+ * Hält das Spiel an, damit ein Spieler ein Fehlverhalten der KI notieren kann, setzt es fort oder speichert die Meldung.
+ * @param array $table Tisch
+ * @param int $seat Platz des Spielers
+ * @param mixed $value true, false oder {about: Platz der KI oder null, text}, ungeprüft
+ * @param mixed $move Zählerstand der Züge, bei dem er zu schreiben begann, ungeprüft
+ * @param float $now Aktuelle Zeit
+ * @return array Der Tisch
+ * @throws GameException wenn das nicht geht
+ */
+function report(array $table, int $seat, mixed $value, mixed $move, float $now): array
+{
+    if ($value === true) {
+        if (!$table['game']) {
+            throw new GameException('Die Partie hat noch nicht begonnen.');
+        }
+        if (($table['reporter'] ?? $seat) !== $seat) {
+            throw new GameException($table['seats'][$table['reporter']]['name'] . ' notiert gerade etwas.');
+        }
+        $table['reporter'] = $seat;
+        return $table;
+    }
+    if ($value !== false) {
+        $text = is_string($value['text'] ?? null) ? trim($value['text']) : '';
+        $about = $value['about'] ?? null;
+        if ($text === '' || mb_strlen($text) > MAX_REPORT_LENGTH || !in_array($about, [null, 0, 1, 2, 3], true)) {
+            throw new GameException('Eine Meldung braucht einen Text von höchstens ' . MAX_REPORT_LENGTH . ' Zeichen.');
+        }
+        if (!$table['record']) {
+            throw new GameException('Diese Runde wird nicht aufgezeichnet.');
+        }
+        save_report($table, $seat, $about, $text, $move, $now);
+    }
+    if ($table['reporter'] === $seat) {
+        $table['reporter'] = null;
+    }
+    return $table;
+}
+
+/**
+ * Ändert Einstellungen.
+ * @param array $table Tisch
+ * @param mixed $changes Die neuen Werte, ungeprüft; was fehlt, bleibt
+ * @return array Alle Einstellungen
+ * @throws GameException wenn ein Wert nicht geht
+ */
+function change_options(array $table, mixed $changes): array
+{
+    $options = $table['options'];
+    foreach (is_array($changes) ? $changes : [''] as $name => $value) {
+        if ($name === 'times' && is_array($value)) {
+            foreach ($value as $time => $seconds) {
+                $isNumber = is_int($seconds) || is_float($seconds);
+                if (!isset($options['times'][$time]) || !$isNumber || $seconds < 0 || $seconds > MAX_TIME) {
+                    throw new GameException('Diese Zeit geht nicht.');
+                }
+                $options['times'][$time] = $seconds;
+            }
+        } elseif ($name === 'net') {
+            if (!in_array($value, net_names(), true)) {
+                throw new GameException('Diese KI gibt es nicht.');
+            }
+            $options['net'] = $value;
+        } elseif (is_bool($options[$name] ?? null) && is_bool($value)) {
+            $options[$name] = $value;
+        } else {
+            throw new GameException('Diese Einstellung gibt es nicht.');
+        }
+    }
+    return $options;
+}
+
+/**
+ * Prüft die einstellbaren Hausregeln. Die KI hält sie von selbst ein: Sie wünscht sich immer etwas und sagt nie nach dem
+ * Partner Tichu an.
+ * @param array $table Tisch mit laufender Partie
+ * @param int $seat Platz des Spielers
+ * @param string $action Aktion
+ * @param mixed $value Wert zur Aktion, ungeprüft
+ * @return void
+ * @throws GameException wenn eine Hausregel die Aktion verbietet
+ */
+function check_house_rules(array $table, int $seat, string $action, mixed $value): void
+{
+    if ($action === 'wish' && $value === 0 && $table['options']['forceWish']) {
+        throw new GameException('Du musst dir etwas wünschen.');
+    }
+    if (($action === 'tichu' || ($action === 'grand' && $value === true)) && $table['options']['blockTichu']
+        && $table['game']['announcements'][($seat + 2) % 4]) {
+        throw new GameException('Dein Partner hat schon Tichu angesagt.');
+    }
 }
 
 /**
@@ -336,43 +585,92 @@ function is_step_due(array $table, float $now): bool
  */
 function run_step(string $name, float $now): array
 {
-    return update_table($name, $now, function (array $table) use ($now) {
+    $start = microtime(true);
+    $thinker = null; // Platz der KI, die vorausrechnet
+    $table = update_table($name, $now, function (array $table) use ($now, &$thinker) {
         if (!$table['nextAt'] || $table['nextAt'] > $now) {
             return $table;
         }
         $table['nextAt'] = 0;
-        if (is_running($table)) {
-            $table['game'] = next_step($table);
+        if (!is_running($table) || $table['reporter'] !== null) {
+            return $table;
         }
+        $thinker = find_thinker($table);
+        if ($thinker === null) {
+            return next_step($table, $now);
+        }
+        $table['nextAt'] = $now + THINKING_RESERVED; // So lange rechnet keine andere Anfrage dasselbe noch einmal
         return $table;
     });
+    if ($thinker === null) {
+        return $table;
+    }
+    // Ohne Sperre, sonst müssten alle am Tisch so lange warten, auch mit einer Bombe.
+    $step = agent_action($table['game'], $thinker, true);
+    $now += microtime(true) - $start;
+    return update_table($name, $now, fn(array $current) =>
+        // Hat sich inzwischen etwas geändert, gilt das Ergebnis nicht mehr; dann ist schon ein neuer Schritt geplant.
+        $current['version'] === $table['version'] && $current['nextAt'] === $table['nextAt']
+            ? play_action([...$current, 'nextAt' => 0], $thinker, $step[0], $step[1], true, $now)
+            : $current);
+}
+
+/**
+ * Sucht die KI, die vor dem nächsten Schritt vorausrechnet (montecarlo.php). Das dauert bis zu MAX_THINKING.
+ * @param array $table Tisch mit laufender Partie
+ * @return int|null Ihr Platz; null, wenn der nächste Schritt schnell geht, auch weil vorher jemand eine Bombe wirft
+ */
+function find_thinker(array $table): ?int
+{
+    $game = $table['game'];
+    select_net($table['options']['net']);
+    $player = $game['turn'];
+    if ($player < 0 || !is_agent($table, $player) || !needs_trials($game, $player)) {
+        return null;
+    }
+    return array_any([0, 1, 2, 3], fn($other) => $other !== $player && is_agent($table, $other) && agent_action($game, $other, true))
+        ? null : $player;
+}
+
+/**
+ * Ermittelt, ob auf einem Platz die KI spielt.
+ * @param array $table Tisch
+ * @param int $player Platz
+ * @return bool true ohne anwesenden Menschen oder wenn sie für ihn zieht
+ */
+function is_agent(array $table, int $player): bool
+{
+    $seat = $table['seats'][$player];
+    return ($seat['state'] ?? '') !== 'here' || !empty($seat['auto']);
 }
 
 /**
  * Was am Tisch ohne Zutun eines Menschen als Nächstes geschieht: nächste Runde, Bombe oder Zug einer KI, Stich
  * abräumen.
  * @param array $table Tisch mit laufender Partie
- * @return array Der neue Spielstand; unverändert, wenn ein Mensch gefragt ist
+ * @param float $now Aktuelle Zeit
+ * @return array Der Tisch; unverändert, wenn ein Mensch gefragt ist
  */
-function next_step(array $table): array
+function next_step(array $table, float $now): array
 {
     $game = $table['game'];
     if ($game['phase'] === 'roundover') {
-        return start_round($game);
+        return start_recording($table, start_round($game));
     }
     // Wer nicht gefragt ist, kommt zuerst: Er könnte eine Bombe werfen.
     $pending = pending_actions($game);
     foreach ([...array_diff([0, 1, 2, 3], array_keys($pending)), ...array_keys($pending)] as $player) {
-        if (($table['seats'][$player]['state'] ?? '') !== 'here') {
+        if (is_agent($table, $player)) {
+            select_net($table['options']['net']);
             $step = agent_action($game, $player, true);
         } else {
             $step = ($pending[$player] ?? '') === 'take' ? ['take', null] : null;
         }
         if ($step) {
-            return apply_action($game, $player, ...$step);
+            return play_action($table, $player, $step[0], $step[1], $step[0] !== 'take', $now);
         }
     }
-    return $game;
+    return $table;
 }
 
 /**
@@ -382,10 +680,11 @@ function next_step(array $table): array
  */
 function step_pause(array $table): float
 {
+    $times = $table['options']['times'];
     return match ($table['game']['phase'] ?? '') {
-        'roundover' => 15,
-        'take' => 2,
-        default => random_int(500, 1500) / 1000,
+        'roundover' => $times['result'],
+        'take' => $times['take'],
+        default => $times['think'] * random_int(500, 1500) / 1000,
     };
 }
 
@@ -458,7 +757,7 @@ function swap_seats(array $table, mixed $seats): array
     foreach (['seats', 'seen'] as $field) {
         [$table[$field][$a], $table[$field][$b]] = [$table[$field][$b], $table[$field][$a]];
     }
-    $table['game'] = null;
+    $table['game'] = $table['record'] = $table['rating'] = null;
     return $table;
 }
 
@@ -476,26 +775,34 @@ function move_number(array $game): int
 
 /**
  * Der Tisch aus Sicht eines Spielers. Nur diese Funktion liefert Daten an den Browser; fremde Karten, die eigenen noch
- * nicht aufgenommenen Karten und die Sessions fehlen.
+ * nicht aufgenommenen Karten und die Sessions fehlen. Einzige Ausnahme ist die Einstellung openHands.
  *
  * Felder von game wie im Spielstand (game.php), dazu: hand, given und received des Spielers, counts (Kartenzahl je
  * Spieler), pending (Aktion, auf die gewartet wird, je Spieler; '' = keine), move (move_number()), playable (was der
  * Spieler jetzt spielen darf, je Kombination die Karten mit Leerzeichen getrennt, '' = Passen), suggestion (Vorschlag
- * daraus), bomb (schwächste spielbare Bombe) und canTichu. So kommt der Browser ohne die Regeln aus.
+ * daraus), bomb (schwächste spielbare Bombe), canTichu und hands (alle Handkarten, null ohne openHands). So kommt der
+ * Browser ohne die Regeln aus.
  * @param array $table Tisch
  * @param int $seat Platz des Spielers
- * @return array{version: int, name: string, you: int, host: int, seats: array{name: string, state: string}[],
- *     game: ?array}
+ * @return array{version: int, name: string, you: int, host: int, options: array, nets: string[], reporter: ?int,
+ *     seats: array{name: string, state: string, auto: bool, rating: ?array}[], rated: ?array, game: ?array}
+ *     rating: Tilo (rating_view()); rated: Ergebnis der Wertung nach der Partie (finish_rating())
  */
 function table_view(array $table, int $seat): array
 {
+    $ratings = read_ratings();
     $view = [
         'version' => $table['version'],
         'name' => $table['name'],
         'you' => $seat,
         'host' => find_host($table),
-        'seats' => array_map(fn($player) => ['name' => $player['name'] ?? '', 'state' => $player['state'] ?? 'free'],
-            $table['seats']),
+        'options' => $table['options'],
+        'nets' => net_names(),
+        'reporter' => $table['reporter'],
+        'seats' => array_map(fn($player) => ['name' => $player['name'] ?? '', 'state' => $player['state'] ?? 'free',
+            'auto' => !empty($player['auto']),
+            'rating' => rating_view($player['name'] ?? '', $table['options']['net'], $ratings)], $table['seats']),
+        'rated' => $table['rating']['result'] ?? null,
         'game' => null,
     ];
     $game = $table['game'];
@@ -524,6 +831,7 @@ function table_view(array $table, int $seat): array
             'suggestion' => suggest_play($playable),
             'bomb' => $bombs ? end($bombs)['cards'] : [],
             'canTichu' => can_announce_tichu($game, $seat),
+            'hands' => $table['options']['openHands'] ? $game['hands'] : null,
         ];
     }
     return $view;

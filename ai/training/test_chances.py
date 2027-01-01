@@ -1,7 +1,7 @@
 """
-Prüft die Wahrscheinlichkeiten der statistik-agents (lib/chances.py):
+Prüft die Wahrscheinlichkeiten von statistik-v1 und -v2 (lib/chances.py):
 
-- zufällige Lagen mit wenigen verdeckten Karten, verglichen mit dem Aufzählen aller Hände (lib/hands.py),
+- zufällige Spielsituationen mit wenigen verdeckten Karten, verglichen mit dem Aufzählen aller Hände (lib/hands.py),
 - ausgesuchte Fälle mit bekanntem Ergebnis aus test_chances.json.
 
 Aufruf: python ai/training/test_chances.py [--seconds 30]
@@ -47,7 +47,7 @@ def chance_flush(cards: list, size: int, length: int, above: int) -> float:
 
 
 def random_checks() -> list:
-    """Eine zufällige Lage: Liste von (Name, berechnet, gezählt)."""
+    """Eine zufällige Spielsituation: Liste von (Name, berechnet, gezählt)."""
     cards = random.sample(range(56), random.randint(5, 13))
     size = random.randint(1, len(cards))
     hands = list(itertools.combinations(cards, size))

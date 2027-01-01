@@ -9,7 +9,7 @@
     <!-- Versionszähler: nur hier erhöhen, bei jedem Hochladen mit geänderten Dateien, damit Browser keine alten Fassungen
          aus dem Cache nehmen. Er gilt für die Stylesheets unter css/, app.js und alle Module unter js/ (Import-Map am Ende der Seite). -->
     <script>
-        const VERSION = '20261224e';
+        const VERSION = '20270101c';
         for (const stylesheet of ['base', 'login', 'lobby', 'table']) {
             document.write(`<link rel="stylesheet" href="css/${stylesheet}.css?v=${VERSION}">`);
         }
@@ -48,10 +48,23 @@
 
     <div class="page" hidden id="tablePage">
         <div class="bar top">
-            <button id="leaveBtn" type="button">Verlassen</button>
+            <button aria-label="Tisch verlassen" class="iconbutton" id="leaveBtn" title="Tisch verlassen" type="button">
+                <svg viewBox="0 0 24 24"><path d="M10 3H4v18h6M9 12h12M16 7l5 5-5 5"/></svg>
+            </button>
             <div id="score"></div>
-            <button id="muteBtn" type="button"></button>
+            <button aria-label="Fehlverhalten der KI notieren" class="iconbutton" id="reportBtn"
+                    title="Fehlverhalten der KI notieren" type="button">
+                <svg viewBox="0 0 24 24"><path d="M8 9h8v6a4 4 0 0 1-8 0zM9 9a3 3 0 0 1 6 0M12 9v10M10 4l1 2M14 4l-1 2"/>
+                    <path d="M8 13H4M16 13h4M8 10 5 7.5M16 10l3-2.5M8.5 16.5 5.5 19M15.5 16.5l3 2.5"/></svg>
+            </button>
+            <button aria-label="Automatik" aria-pressed="false" class="iconbutton" hidden id="autoBtn"
+                    title="Automatik: Die KI zieht für dich" type="button">
+                <svg viewBox="0 0 24 24"><path d="M5 9h14v11H5zM12 9V5M9.5 13.5v1M14.5 13.5v1M9 17.5h6M2 13v3M22 13v3"/>
+                    <circle cx="12" cy="3.5" r="1.5"/></svg>
+            </button>
+            <button aria-label="Optionen" class="iconbutton" id="optionsBtn" title="Optionen" type="button">&#9881;</button>
         </div>
+        <div hidden id="pause" role="status"></div>
         <!-- Die Bereiche der vier Spieler erzeugt js/pages/table.js -->
         <div id="area">
             <div hidden id="wish"></div>
@@ -98,8 +111,10 @@
     {
         // Pfade unter js/ ohne ".js"; die Ordner (lib, ui, pages, dialogs) gehören zum Namen.
         const modules = [
-            'lib/api', 'lib/connection', 'lib/sound', 'lib/wakelock',
+            'lib/api', 'lib/auto', 'lib/connection', 'lib/score', 'lib/sound', 'lib/wakelock',
             'ui/animation', 'ui/cards', 'ui/overlay',
+            'dialogs/dragon', 'dialogs/leave', 'dialogs/options', 'dialogs/report',
+            'dialogs/result', 'dialogs/wish',
             'pages/lobby', 'pages/login', 'pages/table'
         ];
         // Die Schlüssel löst der Browser zur vollen Adresse auf; so treffen sie jede Schreibweise im Import (./x.js,

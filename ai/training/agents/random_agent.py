@@ -1,11 +1,24 @@
 """
-random-agent: würfelt jede Entscheidung. Er sagt nie Tichu an und wirft keine Bomben außer der Reihe.
+random-v1: würfelt jede Entscheidung, auch die Ansagen. Nur Bomben außer der Reihe wirft er nicht.
 """
 
 import numpy as np
 from numba import njit
 
 from lib import engine as e
+
+
+@njit(cache=True)
+def decide_grand():
+    """Großes Tichu."""
+    return np.random.random() < 0.5
+
+
+@njit(cache=True)
+def decide_tichu(s, player):
+    """Kleines Tichu, solange er noch alle Karten hat und niemand fertig ist."""
+    return (s[e.FINISHED] == 0 and not s[e.ANNOUNCED + player] and e.count_cards(s[e.HANDS + player]) == 14
+            and np.random.random() < 0.5)
 
 
 @njit(cache=True)

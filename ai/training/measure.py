@@ -1,7 +1,8 @@
 """
-Misst das Netz eines Laufs genau: Punkte je Runde und gewonnene Partien, gegen den heuristik-agent oder gegen einen anderen Lauf.
+Misst ein Netz genau: Punkte je Runde und gewonnene Partien gegen die Referenz, gegen einen anderen Lauf oder gegen einen
+der Agenten ohne Netz.
 
-Aufruf: python ai/training/measure.py <Lauf> [--against <Lauf>] [--deals 9000] [--games 600] [--workers 3]
+Aufruf: python ai/training/measure.py <Lauf> [--against <Lauf oder Agent>] [--rounds 1000000] [--deals 9000] [--games 3000] [--workers 6]
 """
 
 import argparse
@@ -12,40 +13,73 @@ from pathlib import Path
 
 import numpy as np
 import torch
-from numba import njit
 
 import config
-from lib import engine as e
-from lib.features import FEATURES
-from lib.net import engine_weights
-from lib.play import HEURISTIC, duel, play_round
+from lib.net import engine_weights, own_nets
+from lib.play import HEURISTIC, HEURISTIC_V2, RANDOM, STATISTIC_V1, STATISTIC_V2, duel, full_agent, win_games
+
+REFERENCE = "nnet-316k-v3-avg"
+"""Maßstab für alle Messungen seit Generation 5: der Endgewinner von Generation 4. Bis dahin war es behavior-selfplay-279k-v2."""
+
+AGENTS = {"random-v1": RANDOM, "statistik-v1": STATISTIC_V1, "statistik-v2": STATISTIC_V2,
+          "heuristik-v1": HEURISTIC, "heuristik-v2": HEURISTIC_V2}
+"""Die Agenten ohne Netz."""
 
 
-@njit(cache=True, nogil=True)
-def win_games(games, seed, nets, a, b, whole):
-    """Spielt ganze Partien bis 1000 Punkte und zählt, wie viele a gewinnt."""
-    np.random.seed(seed)
-    work, s = e.new_workspace(), np.zeros(e.SIZE, np.int64)
-    xs, players, nobody = np.empty((1, FEATURES), np.uint8), np.empty(1, np.int64), np.zeros(4, np.bool_)
-    won = 0
-    for i in range(games):
-        seats = np.array([a if p % 2 == i % 2 else b for p in range(4)])
-        all_by_net = np.array([seats[p] >= 0 and whole[max(0, seats[p])] for p in range(4)])
-        first = second = 0
-        while max(first, second) < 1000 or first == second:
-            play_round(work, s, np.random.permutation(56), seats, nets, all_by_net, 0.0, nobody, xs, players, 0)
-            first += s[e.SCORE]
-            second += s[e.SCORE + 1]
-        won += (first > second) == (i % 2 == 0)
-    return won
+def load(name: str, rounds: int | None = None) -> tuple:
+    """
+    Lädt ein Netz.
 
-
-def load(name: str) -> tuple:
-    """Gemittelte Gewichte des letzten Stands und ob das Netz alles entscheidet."""
+    :param rounds: Statt des letzten Stands der letzte gespeicherte mit höchstens so vielen gelernten Runden.
+    :return: Gemittelte Gewichte und was das Netz entscheidet (full_agent() für Netz 0).
+    """
     path = Path(config.DATA_PATH, "training", name)
-    state = torch.load(path / "state.pt", weights_only=True)
+    if rounds is None:
+        average = torch.load(path / "state.pt", weights_only=True)["average"]
+    else:
+        lines = [json.loads(line) for line in (path / "metrics.jsonl").read_text(encoding="utf-8").splitlines()]
+        files = [path / "nets" / f"{entry['iteration']:06}.pt" for entry in lines if entry["rounds"] <= rounds]
+        average = torch.load([file for file in files if file.exists()][-1], weights_only=True)
     settings = json.loads((path / "config.json").read_text(encoding="utf-8"))
-    return engine_weights(state["average"]), settings.get("whole", False)
+    return engine_weights(average, settings.get("open", False)), full_agent(0, settings.get("whole", False),
+                                                       settings.get("bombs", "net"))
+
+
+def load_any(name: str, rounds: int | None = None) -> tuple:
+    """Wie load(), auch für die Agenten ohne Netz; die brauchen keine Gewichte (None)."""
+    return (None, full_agent(AGENTS[name])) if name in AGENTS else load(name, rounds)
+
+
+def as_second(row: np.ndarray) -> np.ndarray:
+    """Dieselbe Aufteilung für Netz 1."""
+    return np.where(row >= 0, 1, row)
+
+
+def play_match(pool: ThreadPoolExecutor, workers: int, nets: tuple, a: np.ndarray, b: np.ndarray, deals: int,
+               games: int, partner: np.ndarray | None = None) -> dict:
+    """
+    Lässt Agent a gegen b antreten.
+
+    :param nets: Die Netze 0 und 1, bei Bedarf 2 für den Partner.
+    :param a: Agent je Art der Entscheidung, ebenso b.
+    :param deals: Kartenverteilungen, jede wird zweimal gespielt.
+    :param games: Ganze Partien.
+    :param partner: Agent je Art der Entscheidung für den Partner von a, None = ebenfalls a.
+    :return: points und won = [Wert, Standardfehler] aus Sicht von a, won in Prozent; tichus = Ansagen von a [klein, davon
+             geschafft, groß, davon geschafft], deals = gespielte Kartenverteilungen.
+    """
+    partner = a if partner is None else partner
+    first = [pool.submit(duel, deals // workers, random.getrandbits(31), own_nets(*nets), a, b, partner) for _ in range(workers)]
+    second = [pool.submit(win_games, games // workers, random.getrandbits(31), own_nets(*nets), a, b, partner) for _ in range(workers)]
+    points = np.concatenate([job.result()[0] for job in first])
+    won = 100 * np.concatenate([job.result() for job in second])
+    return {"points": mean_error(points), "won": mean_error(won),
+            "tichus": sum(job.result()[1] for job in first)[0].tolist(), "deals": len(points)}
+
+
+def mean_error(values: np.ndarray) -> list:
+    """Mittelwert und Standardfehler."""
+    return [round(float(values.mean()), 2), round(float(values.std() / len(values) ** 0.5), 2)] if len(values) else [0, 0]
 
 
 def main() -> None:
@@ -53,24 +87,24 @@ def main() -> None:
     Misst und gibt das Ergebnis aus.
     """
     parser = argparse.ArgumentParser(description="Netz genau messen")
-    parser.add_argument("name", help="Name des Laufs")
-    parser.add_argument("--against", help="anderer Lauf statt des heuristik-agent")
+    parser.add_argument("name", help="Name des Laufs oder Agenten")
+    parser.add_argument("--against", default=REFERENCE, help="Gegner statt der Referenz")
+    parser.add_argument("--rounds", type=int, help="älterer Stand des Laufs: höchstens so viele gelernte Runden")
     parser.add_argument("--deals", type=int, default=9000, help="Kartenverteilungen, jede wird zweimal gespielt")
-    parser.add_argument("--games", type=int, default=600, help="ganze Partien")
-    parser.add_argument("--workers", type=int, default=3, help="Threads")
+    parser.add_argument("--games", type=int, default=3000, help="ganze Partien")
+    parser.add_argument("--workers", type=int, default=6, help="Threads")
+    parser.add_argument("--alone", action="store_true", help="der Partner ist ebenfalls der Gegner, nur ein Platz wird gemessen")
     args = parser.parse_args()
-    net, whole = load(args.name)
-    other, other_whole = load(args.against) if args.against else (net, whole)
-    rest = (net, other), 0, 1 if args.against else HEURISTIC, np.array([whole, other_whole])
+    (net, row), (other, second) = load_any(args.name, args.rounds), load_any(args.against)
+    second = as_second(second)
+    # Ohne Netz bleibt sein Platz ungenutzt; ganz leer darf er für Numba nicht sein.
+    spare = net or other or load(REFERENCE)[0]
+    net, other = net or spare, other or spare
     with ThreadPoolExecutor(args.workers) as pool:
-        def share(function, number):
-            jobs = [pool.submit(function, number // args.workers, random.getrandbits(31), *rest)
-                    for _ in range(args.workers)]
-            return [job.result() for job in jobs]
-        points = np.concatenate([result[0] for result in share(duel, args.deals)])
-        won = sum(share(win_games, args.games)) / (args.games // args.workers * args.workers)
-    print(f"{args.name} gegen {args.against or 'heuristik-agent'}: {points.mean():+.1f} ± {points.std() / len(points) ** 0.5:.1f} Punkte "
-          f"je Runde, {100 * won:.1f} ± {100 * (won * (1 - won) / args.games) ** 0.5:.1f} % der Partien gewonnen")
+        result = play_match(pool, args.workers, (net, other), row, second, args.deals, args.games, second if args.alone else None)
+    (points, error), (won, won_error) = result["points"], result["won"]
+    print(f"{args.name}{' allein' if args.alone else ''} gegen {args.against}: {won:.1f} ± {won_error:.1f} % der Partien gewonnen, "
+          f"{points:+.1f} ± {error:.1f} Punkte je Runde")
 
 
 if __name__ == "__main__":
