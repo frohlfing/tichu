@@ -10,18 +10,20 @@
 require_once __DIR__ . '/report_data.php';
 
 /**
- * Ermittelt, welche Netze am Tisch zur Wahl stehen; beide Namen stehen im Kopf der Gewichte (export.py).
- * @return array<string, string> Name am Tisch => Name des Laufs, das neueste zuerst
+ * Ermittelt, welche KIs am Tisch zur Wahl stehen (net.php).
+ * @return array<string, string> Name am Tisch => Name des Laufs, die neueste zuerst; leer, wenn hier nur die Berichte liegen
  */
 function table_nets(): array
 {
-    $nets = [];
-    foreach (glob(__DIR__ . '/../../../data/training/final/*.php') ?: [] as $file) {
-        if (preg_match('~// ([\w-]+), .* Lauf ([\w-]+),~', file_get_contents($file, length: 500), $head)) {
-            $nets[$head[1]] = $head[2];
-        }
+    $library = __DIR__ . '/../../api/lib/net.php';
+    if (!is_file($library)) {
+        return [];
     }
-    krsort($nets, SORT_NATURAL);
+    require_once $library;
+    $nets = [];
+    foreach (array_reverse(net_names()) as $name) {
+        $nets[$name] = TRIALS[$name]['run'] ?? read_result(NETS_DIR . "/$name.json")['run'];
+    }
     return $nets;
 }
 

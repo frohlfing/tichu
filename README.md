@@ -205,7 +205,7 @@ tichu/                                  # Projektroot
  │    ├── online/                       # Aufzeichnungen vom Tisch, mit Namen: rounds.jsonl (Runden), reports.jsonl (Meldungen), games.jsonl (gewertete Partien), ratings.json (Tilo je Spieler)
  │    ├── tables/                       # Ein Tisch je Datei: Plätze und Spielstand
  │    └── training/                     # Trainierte Netze (nur lokal, nicht deployen)
- │         └── final/                   # Netze am Tisch, erzeugt von ai/training/export.py; in den Optionen wählbar. Dieser Ordner wird mit deployt
+ │         └── final/                   # Netze am Tisch, erzeugt von ai/training/export.py: .bin = Gewichte als reine Zahlen, .json = Lauf und Größe. In den Optionen wählbar; dieser Ordner wird mit deployt
  ├── docs/                              # Projektdokumentation (Markdown)
  ├── public/                            # Document Root
  │    ├── api/                          # API-Endpunkte

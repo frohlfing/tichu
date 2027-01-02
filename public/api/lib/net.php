@@ -11,7 +11,8 @@
 require_once __DIR__ . '/game.php';
 
 /**
- * Ordner der Netze, je Netz eine Datei <Name>.php: je Schicht eine Zeile Gewichte je Eingang, die letzte Zeile sind die Schwellen.
+ * Ordner der Netze. Je Netz zwei Dateien: <Name>.bin sind nur die Gewichte (float32, little-endian), Schicht für Schicht, je Eingang eine
+ * Zeile, die letzte Zeile sind die Schwellen; <Name>.json nennt den Lauf und je Schicht die Zahl der Zeilen und Spalten.
  * @var string
  */
 const NETS_DIR = __DIR__ . '/../../../data/training/final';
@@ -21,6 +22,12 @@ const NETS_DIR = __DIR__ . '/../../../data/training/final';
  * @var string
  */
 const DEFAULT_NET = 'tichu-316k-v1';
+
+/**
+ * KIs ohne eigenes Netz: Sie benutzen das einer anderen und probieren ihre Züge vorher aus (montecarlo.php).
+ * @var array<string, array{net: string, trials: int, run: string}> Netz, Probespiele je Zug, Name des Laufs
+ */
+const TRIALS = ['tichu-316k-v3' => ['net' => 'tichu-316k-v2', 'trials' => 30, 'run' => 'montecarlo-316k-v2a']];
 
 /**
  * Merkmale, die sagen, um welche Entscheidung es geht: großes Tichu; Schupfen an rechts, Partner, links; Wunsch; Drache
@@ -70,12 +77,13 @@ const LISTED = 20;
 const MISSING = [50, 100, 150, 200, 300, 400, 500, 700];
 
 /**
- * Die vorhandenen Netze.
+ * Die vorhandenen KIs: je Netz eine, dazu die aus TRIALS, deren Netz da ist.
  * @return string[] Namen, ältere zuerst
  */
 function net_names(): array
 {
-    $names = array_map(fn($file) => basename($file, '.php'), glob(NETS_DIR . '/*.php') ?: []);
+    $names = array_map(fn($file) => basename($file, '.bin'), glob(NETS_DIR . '/*.bin') ?: []);
+    $names = [...$names, ...array_keys(array_filter(TRIALS, fn($trial) => in_array($trial['net'], $names, true)))];
     natsort($names);
     return array_values($names);
 }
@@ -98,9 +106,29 @@ function select_net(?string $name = null): string
 function load_net(): array
 {
     static $nets = [];
-    $name = select_net();
-    $file = NETS_DIR . "/$name.php";
-    return $nets[$name] ??= is_file($file) ? require $file : [];
+    $name = TRIALS[select_net()]['net'] ?? select_net();
+    return $nets[$name] ??= is_file(NETS_DIR . "/$name.bin") ? read_net($name) : [];
+}
+
+/**
+ * Liest ein Netz aus NETS_DIR.
+ * @param string $name Name der Dateien
+ * @return float[][][] Je Schicht die Zeilen
+ */
+function read_net(string $name): array
+{
+    $data = file_get_contents(NETS_DIR . "/$name.bin");
+    $net = [];
+    $offset = 0;
+    foreach (json_decode(file_get_contents(NETS_DIR . "/$name.json"), true)['layers'] as [$rows, $columns]) {
+        $layer = [];
+        for ($i = 0; $i < $rows; $i++) {
+            $layer[] = array_values(unpack("g$columns", $data, $offset));
+            $offset += 4 * $columns;
+        }
+        $net[] = $layer;
+    }
+    return $net;
 }
 
 /**

@@ -10,12 +10,6 @@
 require_once __DIR__ . '/net.php';
 
 /**
- * Probespiele je Zug für die KIs, die vorausrechnen; die übrigen spielen nur mit ihrem Netz.
- * @var array<string, int>
- */
-const TRIALS = ['tichu-316k-v3' => 30];
-
-/**
  * So lange denkt er höchstens über einen Zug nach. Danach gilt, was er bis dahin weiß.
  * @var float Sekunden
  */

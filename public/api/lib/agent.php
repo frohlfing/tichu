@@ -56,7 +56,7 @@ function agent_action(array $game, int $player, bool $withNet = false): ?array
 {
     if ($withNet && load_net()) {
         return needs_trials($game, $player)
-            ? montecarlo_play($game, $player, TRIALS[select_net()], MAX_THINKING)[0]
+            ? montecarlo_play($game, $player, TRIALS[select_net()]['trials'], MAX_THINKING)[0]
             : net_action($game, $player);
     }
     $action = pending_actions($game)[$player] ?? null;

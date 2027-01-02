@@ -1,11 +1,13 @@
 """
-Schreibt das Netz eines Laufs für PHP: data/training/final/<Name am Tisch>.php. Danach lässt es sich in den Optionen auswählen (net.php).
+Schreibt das Netz eines Laufs für PHP: data/training/final/<Name am Tisch>.bin sind nur die Gewichte, .json nennt den Lauf und
+die Größe der Schichten. Danach lässt es sich in den Optionen auswählen (net.php).
 
 Aufruf: python ai/training/export.py <Name> [--table tichu-316k-v1]
         --table: Name am Tisch, sonst heißt das Netz dort wie der Lauf
 """
 
 import argparse
+import json
 from pathlib import Path
 
 import numpy as np
@@ -34,12 +36,11 @@ def main() -> None:
     # Eingänge am Ende, die das Netz nicht kennt, weglassen; die letzte Zeile sind die Schwellen
     used = max(i for i, row in enumerate(weights[0][:-1]) if row.any()) + 1
     weights[0] = np.concatenate([weights[0][:used], weights[0][-1:]])
-    layers = [",\n".join("[" + ",".join(f"{weight:.5g}" if weight else "0.0" for weight in row) + "]"
-                         for row in layer.tolist()) for layer in weights]
-    text = f"<?php\n\n// {args.table or name}, erzeugt von ai/training/export.py: Lauf {name}, {state['progress'][1]} Runden\nreturn [[\n"
     TARGET.mkdir(exist_ok=True)
-    file = TARGET / f"{args.table or name}.php"
-    file.write_text(text + "\n], [\n".join(layers) + "\n]];\n", encoding="utf-8", newline="\n")
+    file = TARGET / f"{args.table or name}.bin"
+    file.write_bytes(b"".join(np.ascontiguousarray(layer, "<f4").tobytes() for layer in weights))
+    about = {"run": name, "rounds": int(state["progress"][1]), "layers": [list(layer.shape) for layer in weights]}
+    file.with_suffix(".json").write_text(json.dumps(about) + "\n", encoding="utf-8", newline="\n")
     print(f"{file}: {file.stat().st_size / 1e6:.1f} MB")
 
 
