@@ -195,8 +195,7 @@ function try_move(array $game, int $player, array $move, float $end = INF): ?int
         if (hrtime(true) >= $end) {
             return null;
         }
-        // Dieselbe Reihenfolge wie next_step() in tables.php: Wer nicht gefragt ist, könnte eine Bombe werfen
-        foreach ([...array_diff([0, 1, 2, 3], [$game['turn']]), $game['turn']] as $other) {
+        foreach (asking_order($game) as $other) {
             $step = $other === $game['turn'] || may_have_bomb($game['hands'][$other]) ? net_action($game, $other) : null;
             if ($step) {
                 $game = apply_action($game, $other, ...$step);

@@ -17,7 +17,7 @@ from lib.criteria import (BOMBS, DRAGONS, GRANDS, MORE_MOVES, SCHUPF_NUMBERS, SC
                           look_bomb, look_dragon, look_grand, look_schupf, look_tichu, look_wish, note)
 
 FIELDS = ("decks", "given", "announced", "wish", "dragon", "good", "score", "totals", "lengths")
-"""Felder je Runde in human.npz."""
+"""Felder je Runde in bsw-sample-v3.npz."""
 
 SHARE = 250
 """Runden je Teil beim Nachspielen."""
@@ -296,9 +296,9 @@ def _give_dragon(s, recipient, good, xs, row, seen):
 
 
 class HumanGames:
-    """Entscheidungen guter Spieler aus human.npz als Lernbeispiele."""
+    """Entscheidungen guter Spieler aus bsw-sample-v3.npz als Lernbeispiele."""
 
-    def __init__(self, pool: ThreadPoolExecutor, name: str = "human.npz"):
+    def __init__(self, pool: ThreadPoolExecutor, name: str = "bsw-sample-v3.npz"):
         """
         Lädt die Partien.
 

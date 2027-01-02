@@ -1,5 +1,5 @@
 /**
- * Gemeinsamer Teil der Trainingsseiten training.php und training2.php: Kurven, Balken und Tabellen.
+ * Gemeinsamer Teil der Trainingsseiten training.php, training2.php und training3.php: Kurven, Balken und Tabellen.
  * Die Seiten selbst enthalten nur ihre Generationen und Texte.
  */
 
@@ -385,12 +385,17 @@ function drawSteps({ goal, text, opponent, steps, state, way, criteria, conclusi
         if (!find(step.names).length) {
             return; // Das Netz lernt noch nicht
         }
-        const nets = allNets({ ...generation, ...step });
+        const nets = step.curve ? step.names.filter((name) => loaded[name]).map((name, i) => ({ name, runs: [name], color: COLORS[i], points: loaded[name] }))
+            : allNets({ ...generation, ...step });
         box.append(describeAgents(find(step.names), nets, undefined, []));
-        (step.untrained ? [] : COURSES).forEach((chart) => drawChart(box, { ...chart, text: chart.text.map((text) => text.replace('800 je', `${number(step.games ?? 800)} je`)), from: step.from, zero: `${step.short ?? generation.short}: ${chart.base}${chart.sign ? '' : ' %'}` }, nets));
+        if (step.curve) {
+            drawChart(box, { ...step.curve, wide: true }, nets);
+        }
+        (step.untrained || step.curve ? [] : COURSES).forEach((chart) => drawChart(box, { ...chart, text: chart.text.map((text) => text.replace('800 je', `${number(step.games ?? 800)} je`)), from: step.from, zero: `${step.short ?? generation.short}: ${chart.base}${chart.sign ? '' : ' %'}` }, nets));
         if (find(step.names).some((v) => v.match)) {
             bars(box, find([...step.compare, ...step.names]), step.untrained ? 'Messung' : 'Am Ende');
         }
+        box.append(...(step.bars ?? []).map(({ agents, ...chart }) => drawAgents(agents.map(([name, ...value]) => ({ name, note: '', value })), { keep: true, ...chart, value: (v) => v.value })));
         if (step.criteria) {
             box.append(drawCriteria(...step.criteria));
         }
@@ -617,6 +622,49 @@ async function reload() {
     const y = scrollY; // beim Neuzeichnen ist die Seite kurz leer und spränge sonst nach oben
     draw();
     scrollTo(0, y);
+}
+
+/** Spielverhalten beider Seiten eines Turniers nebeneinander; notes steht unter den Zahlen. */
+export function drawBehavior(match, labels, notes) {
+    const rounds = match.names.map((name) => number(match.criteria[name].rounds));
+    return drawCriteria(match.names, [], '', [`Gemessen in je ${[...new Set(rounds)].join(' bzw. ')} Runden. Fehler (0 = wählt immer wie gute Menschen, 1 = nie): ${match.names.map((name, i) => `${labels[i]} ${number(match.criteria[name].error[0], 3)}`).join(', ')}.`,
+        ...notes], [], { title: 'Spielverhalten nebeneinander', rename: Object.fromEntries(match.names.map((name, i) => [name, labels[i]])),
+        source: match.names.map((name) => ({ name, criteria: match.criteria[name] })), between: true });
+}
+
+/**
+ * Ein Turnier: zwei Teams aus je zwei gleichen Spielern, gezählt werden nur gewonnene Partien. Das Liniendiagramm zeichnet danach drawCourse().
+ *
+ * match: { names, games, wins = Siege des zweiten, won = [Prozent, Fehler], blocks = Siege je Block }; labels: Bezeichnung beider; id: Platz des Diagramms.
+ */
+export function drawTournament(match, labels, id) {
+    const [won, error] = match.won;
+    const share = (value) => `${number(value)} ± ${number(1.96 * error)} %`;
+    const line = (title, left, right) => row('td', [[title, 'text'], left, right]);
+    const table = element('table');
+    table.append(row('th', [['', 'text'], ...labels.map((label, i) => `${label} (${match.names[i]})`)]),
+        line('Gewonnene Partien', share(100 - won), share(won)),
+        line('Anzahl', number(match.games - match.wins), number(match.wins)));
+    const scroll = element('div', { class: 'scroll' });
+    scroll.append(table);
+    const box = element('section', { class: 'chart wide' });
+    box.append(element('h2', {}, `${labels[1]} gegen ${labels[0]}`), ...paragraphs([
+        `Ein Team besteht aus zwei Spielern der einen Art, das andere aus zwei der anderen. Gezählt werden nur gewonnene Partien, insgesamt ${number(match.games)}.`,
+        'Jede Partie wird mit denselben Karten noch einmal gespielt, aber mit vertauschten Teams. So entscheidet nicht das Kartenglück.']), scroll);
+    return [box, element('div', { id, style: 'display: contents' })];
+}
+
+/** Verlauf eines Turniers: gewonnene Partien beider Seiten, aufaddiert. */
+export function drawCourse(match, labels, id) {
+    const block = match.games / match.blocks.length;
+    const points = [{ rounds: 0, won: [0, 0] }];
+    for (const won of match.blocks) {
+        const { rounds, won: [first, second] } = points.at(-1);
+        points.push({ rounds: rounds + block, won: [first + block - won, second + won] });
+    }
+    const line = (i, color) => ({ name: `${labels[i]} (${match.names[i]})`, color, points: points.map((m) => ({ rounds: m.rounds, won: m.won[i] })) });
+    drawChart($(id), { title: 'Verlauf des Turniers', unit: 'Siege', wide: true, value: (m) => [m.won], label: (games) => `${number(games)} Partien`,
+        text: ['Gewonnene Partien, aufaddiert. Je weiter die Linien auseinanderlaufen, desto größer ist der Vorsprung.'] }, [line(1, '--blue'), line(0, '--orange')]);
 }
 
 /**

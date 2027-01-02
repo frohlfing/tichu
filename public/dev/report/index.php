@@ -10,14 +10,14 @@
 require_once __DIR__ . '/report_data.php';
 
 /**
- * Ermittelt, welche Netze am Tisch zur Wahl stehen; export.py schreibt beide Namen in den Kopf der Gewichte.
+ * Ermittelt, welche Netze am Tisch zur Wahl stehen; beide Namen stehen im Kopf der Gewichte (export.py).
  * @return array<string, string> Name am Tisch => Name des Laufs, das neueste zuerst
  */
 function table_nets(): array
 {
     $nets = [];
-    foreach (glob(__DIR__ . '/../../api/lib/nets/*.php') ?: [] as $file) {
-        if (preg_match('~// ([\w-]+), erzeugt.* Lauf ([\w-]+),~', file_get_contents($file, length: 500), $head)) {
+    foreach (glob(__DIR__ . '/../../../data/training/final/*.php') ?: [] as $file) {
+        if (preg_match('~// ([\w-]+), .* Lauf ([\w-]+),~', file_get_contents($file, length: 500), $head)) {
             $nets[$head[1]] = $head[2];
         }
     }
@@ -71,7 +71,7 @@ h3 { font-size: 14px; margin: 0; }
 <main>
     <header><h1>Tichu: Berichte</h1></header>
     <div class="tiles">
-        <a class="tile wide" href="bsw.php">
+        <a class="tile" href="bsw.php">
             <h2>Brettspielwelt</h2>
             <p>Auswertung der Partien, aus denen die KI menschliches Spiel lernt.</p>
 <?php if ($sample): ?>
@@ -79,21 +79,28 @@ h3 { font-size: 14px; margin: 0; }
 <?php endif ?>
         </a>
         <a class="tile" href="training.php">
-            <h2>Training, Teil 1</h2>
+            <h2>Training, Teil 1: Das Netz lernt spielen</h2>
             <p>Vom ersten Netz zu tichu-316k-v1: Generation 1 bis 4 und Endbewertung.</p>
             <div><?= count($runs) ?> Netze, <?= $running ? 'gerade rechnet ' . (count($running) === 1 ? 'eins' : count($running)) : 'es läuft kein Training' ?></div>
         </a>
         <a class="tile" href="training2.php">
-            <h2>Training, Teil 2</h2>
-            <p>Vom Verlauf der Runde bis zu den Probespielen: Generation 5 bis 7 und Endbewertung.</p>
+            <h2>Training, Teil 2: Das Netz bekommt bessere Lehrer</h2>
+            <p>Von tichu-316k-v1 zu tichu-316k-v2: Generation 5 bis 7 und Endbewertung.</p>
         </a>
-<?php foreach (table_nets() as $table => $net):
-    $rating = read_result(REPORT_DIR . "/runs/$net/rating.json");
+        <a class="tile" href="training3.php">
+            <h2>Training, Teil 3: Die KI denkt voraus</h2>
+            <p>Von tichu-316k-v2 zu tichu-316k-v3: Generation 8 und 9, Endbewertung und Skala.</p>
+        </a>
+<?php $tableNets = table_nets();
+$montecarlo = read_result(REPORT_DIR . '/rating3.json');
+foreach ($tableNets as $table => $net):
+    $rating = read_result(REPORT_DIR . "/runs/$net/rating.json") ?? (($montecarlo['name'] ?? '') === $net ? $montecarlo : null);
     if ($rating) {
         ['judge' => $judge, 'reference' => $reference, 'error' => $errors] = $rating;
         [$error, $spread] = $errors[$net];
-        $rivals = [$reference => $reference === 'nnet-316k-v3-avg' ? 'tichu-316k-v1' : 'die Referenz', $judge => 'den Menschenkenner',
+        $rivals = [$reference => array_search($reference, $tableNets) ?: 'die Referenz', $judge => 'den Menschenkenner',
             'heuristik-v2' => 'den heuristik-v2', 'heuristik-v1' => 'den heuristik-v1'];
+        $rivals = array_intersect_key($rivals, $rating['won']);
     } ?>
         <section class="tile wide">
             <h2>KI am Tisch: <?= $table ?></h2>
@@ -113,8 +120,12 @@ h3 { font-size: 14px; margin: 0; }
                     <div class="row"><span title="<?= $name ?>">gegen <?= $title ?></span><b><?= number($won, 1) ?> % ± <?= number(1.96 * $wonSpread, 1) ?></b></div>
                     <div class="meter"><i style="width: <?= $won ?>%"></i></div>
 <?php endforeach ?>
+<?php if (isset($rivals[$judge])): ?>
                     <p>50 % heißt gleich stark. Der Menschenkenner ahmt gute Spieler nach und ersetzt die erfahrenen Menschen, gegen die wir
                         nicht messen können.</p>
+<?php else: ?>
+                    <p>50 % heißt gleich stark. Der Gegner benutzt dasselbe Netz, probiert seine Züge aber nicht vorher aus.</p>
+<?php endif ?>
                 </div>
             </div>
             <p>Geprüft mit Partien, die im Training nie vorkamen: <?= number($rating['choices']) ?> Entscheidungen aus

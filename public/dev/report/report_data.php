@@ -25,7 +25,7 @@ const TRAINING_DIR = DATA_DIR . '/training';
  * Ergebnisse, die nicht zu einem einzelnen Lauf gehören.
  * @var string[]
  */
-const SHARED_FILES = ['versions.json', 'missed.json', 'arena.json', 'arena2.json', 'duel.json', 'duel2.json', 'scale.json'];
+const SHARED_FILES = ['versions.json', 'missed.json', 'arena.json', 'arena2.json', 'duel.json', 'duel2.json', 'rating3.json', 'scale.json'];
 
 /**
  * Ergebnisse je Lauf.

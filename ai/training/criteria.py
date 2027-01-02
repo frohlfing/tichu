@@ -360,7 +360,7 @@ def watch(rounds, seed, nets, seats, chances, stretch, top=6, budget=0, margin=2
 
 def count_humans(pool: ThreadPoolExecutor, rounds: int) -> np.ndarray:
     """Zählt dieselben Kriterien bei guten Spielern der Brettspielwelt."""
-    with np.load(f"{config.DATA_PATH}/training/human.npz") as file:
+    with np.load(f"{config.DATA_PATH}/training/bsw-sample-v3.npz") as file:
         data, moves = {name: file[name][:rounds] for name in FIELDS}, file["moves"]
     offsets, jobs = np.concatenate([[0], np.cumsum(data["lengths"], dtype=np.int64)]), []
     for a in range(0, rounds, 250):
@@ -377,7 +377,7 @@ def _count_part(*fields) -> np.ndarray:
 
 def measure_error(pool: ThreadPoolExecutor, name: str) -> list:
     """Fehler von 0 (menschlich) bis 1 und sein Standardfehler, siehe rate.py."""
-    humans = HumanGames(pool, "human-check.npz")
+    humans = HumanGames(pool, "bsw-sample-check.npz")
     return rate_choices(humans.load(range(0, len(humans.data["score"]), SHARE)), load_net(name), load_net(JUDGE))
 
 

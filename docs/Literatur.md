@@ -11,6 +11,7 @@ Was andere über Tichu und verwandte Kartenspiele untersucht haben, jeweils kurz
 - [Johannes Obenaus, 2017](#johannes-obenaus-2017): Bachelorarbeit zu Doppelkopf, Netz mit Gedächtnis und Vorausrechnen
 - [Silvan Sievers, 2012](#silvan-sievers-2012): Arbeit zu Doppelkopf, Vorausrechnen mit zufällig verteilten Karten
 - [Surag Nair, 2017](#surag-nair-2017): Anleitung zu AlphaZero, Lernen aus dem Vorausrechnen
+- [Andere Projekte mit Partien der Brettspielwelt](#andere-projekte-mit-partien-der-brettspielwelt)
 - [Was die Arbeiten für Generation 7 bedeuten](#was-die-arbeiten-für-generation-7-bedeuten)
 
 ## David Pfander, 2013
@@ -259,6 +260,19 @@ Ausgewertet sind 1,02 Mio. Runden der Brettspielwelt von 162 Spielern mit mindes
 | Aus dem Vorausrechnen lernen      | möglicher zweiter Schritt für [Generation 7](NNet.md#idee-das-endspiel-durchrechnen): nur im Training rechnen, am Tisch bleibt die KI schnell |
 | Früher aufhören und benoten       | für Generation 7 vorgemerkt, falls das Rechnen zu lange dauert                                                       |
 | Ganz ohne Menschen lernen         | nicht übernommen, die KI soll menschlich spielen                                                                     |
+
+## Andere Projekte mit Partien der Brettspielwelt
+
+Sie nutzen dieselben Logdateien wie wir ([Brettspielwelt.md](Brettspielwelt.md)).
+
+| Projekt                                                                 | Was es mit den Partien macht                                                                                   |
+|-------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------|
+| [tich_me](https://github.com/kalekundert/tich_me)                       | lädt die Logdateien und wertet aus, welche Karten man beim Schupfen bekommt, mit und ohne großes Tichu         |
+| [tichu-essentials](https://github.com/fabianvdW/tichu-essentials)       | Programme von Fabian (`fabianvdW`) zum Einlesen und Auswerten der Partien                                      |
+| [Tichu Statistik](https://fabianvdw.github.io/)                         | Fabians Artikelreihe zu Bomben, großem Tichu, Straßen und Schupfkarten, aus rund 21 Mio. Runden                |
+| [ainze/tichu](https://github.com/ainze/tichu)                           | KI von Andries Inze: Ihre Netze lernen zuerst aus rund 2,4 Mio. Partien, wie Menschen spielen                  |
+
+Eine Erlaubnis der Brettspielwelt haben wir in keinem dieser Projekte erwähnt gefunden (Stand 02.01.2027).
 
 ## Was die Arbeiten für Generation 7 bedeuten
 

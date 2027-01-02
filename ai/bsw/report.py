@@ -7,7 +7,7 @@ public/dev/report/bsw.php, erklärt in docs/Brettspielwelt.md. Die Datenbank wir
 - spieler: Erfahrung der Spieler (fehlerfreie Partien ohne Spielerwechsel) und unsinnige Tichu-Ansagen
 - auswahl: Was übrig bleibt, je nach verlangter Mindesterfahrung und Gewinnquote
 - ziehung: Wie viele Runden je Vorbild man ziehen muss, um auf eine bestimmte Menge zu kommen
-- training: Was davon in data/training/human.npz gelandet ist (erzeugt mit ai/training/prepare.py)
+- training: Was davon in data/training/bsw-sample-v3.npz gelandet ist (erzeugt mit ai/training/prepare.py)
 - vergleich: Ob diese Stichprobe zur Gesamtheit passt (sample.py)
 
 Ohne Angabe werden alle Teile berechnet, das dauert einige Minuten. Einzelne Teile ersetzen nur sich selbst.
@@ -245,9 +245,9 @@ def report_training(db: sqlite3.Connection) -> list:
     """Was in der Stichprobe zum Lernen steckt."""
     blocks = []
     folder = DATA_PATH / "training"
-    if not (folder / "human.npz").exists():
+    if not (folder / "bsw-sample-v3.npz").exists():
         return [{"text": "Keine Stichprobe vorhanden, siehe ai/training/prepare.py."}]
-    with np.load(folder / "human.npz") as data:
+    with np.load(folder / "bsw-sample-v3.npz") as data:
         good, games = data["good"], np.unique(data["games"]).tolist()
     seats = np.array([row for i in range(0, len(games), 500) for row in db.execute(f"""
         SELECT p.player_id, p.win_rate FROM rounds r JOIN players_rounds p ON p.round_id = r.id

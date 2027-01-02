@@ -13,16 +13,17 @@ require __DIR__ . '/training_data.php';
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tichu-KI: Training, Teil 1: Vom ersten Netz zu tichu-316k-v1</title>
+<title>Tichu-KI: Training, Teil 1: Das Netz lernt spielen</title>
 <link rel="stylesheet" href="report.css">
 <link rel="stylesheet" href="training.css?<?= filemtime(__DIR__ . '/training.css') ?>">
 </head>
 <body>
 <main>
     <header>
-        <h1>Training, Teil 1: Vom ersten Netz zu tichu-316k-v1</h1>
+        <h1>Training, Teil 1: Das Netz lernt spielen</h1>
         <span id="state"></span>
         <a href="training2.php">Teil 2</a>
+        <a href="training3.php">Teil 3</a>
         <a href="./">Übersicht</a>
     </header>
     <div class="tabs"></div>
@@ -69,7 +70,7 @@ const GENERATIONS = [
             'Farbbomben: Das Netz erkannte sie nicht, solange sie auf der Hand waren. Beim Schupfen zerriss es mehr als die Hälfte davon, oft ohne Not.',
             'Spielstand: Es wusste nicht, wie es in der Partie steht, und lernte, viele Punkte zu holen. Am Tisch zählt aber, wer die Partie gewinnt. Wer weit zurückliegt, muss mehr wagen.'],
         dead: [['Neue Eingaben mit großen Lernschritten üben', 'Die neuen Netze begannen wieder mit großen Schritten, um schnell zu lernen.', 'Nach 400.000 Runden waren alle drei schwächer als vorher (42 bis 44 % gewonnene Partien), auch das ohne neue Eingaben. Die großen Schritte hatten den Feinschliff zerstört. Mit immer kleineren Schritten holten sie auf, seither endet jedes Training so.'],
-            ['Bomben nur bei klarem Vorteil werfen', 'Das Netz warf fast jede Bombe sofort. Es sollte sie nur noch werfen, wenn es sich davon mindestens 10, 40, 80 oder 200 Punkte verspricht.', 'Je seltener es bombte, desto besser. Am besten war die einfache Regel des heuristik-v1, sie entschied bis Generation 3.3 über Bomben außer der Reihe. Dort wurde die Ursache gefunden.']],
+            ['Bomben nur bei klarem Vorteil werfen', 'Das Netz warf fast jede Bombe sofort. Es sollte sie nur noch werfen, wenn es sich davon mindestens 10, 40, 80 oder 200 Punkte verspricht.', 'Je seltener es bombte, desto besser. Am besten war die einfache Regel des heuristik-v1. Sie entscheidet deshalb vorerst über Bomben außer der Reihe.']],
         sameBombs: true, notes: ['Bomben außer der Reihe fehlen hier, weil darüber bei allen Netzen die Referenz entscheidet.'],
         conclusion: [`Keins der drei Netze ist stärker als die Referenz: Sie gewinnen 49 bis 50 % der Partien.
                 Die neuen Eingaben bringen also noch keinen messbaren Gewinn.`,
@@ -86,7 +87,7 @@ const GENERATIONS = [
                 motive: ['Mehr Runden und mehr Wissen hatten nichts mehr gebracht. Deshalb kam das Lernverfahren an die Reihe.',
                     'Bisher bekam jede Entscheidung das Ergebnis der ganzen Runde als Lernziel. Darin steckt viel Glück: Auch ein guter Zug kann in einer verlorenen Runde vorkommen. Beim TD-Lernen zählt ein Teil des Ergebnisses, den Rest ersetzt das Netz durch seine eigenen Noten für die späteren Situationen. Das Lernziel schwankt dann viel weniger.',
                     'Offen war, wie viel vom echten Ergebnis übrig bleiben soll.'],
-                dead: [['Zwei feste Regeln für den Umgang mit Tichu', 'Das Netz machte zwei Fehler, die Mitspieler ärgern: Ein Partner mit großem Tichu bekam manchmal keine Topkarte, und der Drachen-Stich ging oft an den Gegner mit Tichu. Zwei Regeln im Code sollten das verbieten.', 'Kein messbarer Gewinn (+0,3 ± 0,5 Punkte je Runde). Die Regeln sind wieder entfernt: Die KI soll so etwas selbst lernen. Das gelang in 3.3.']],
+                dead: [['Zwei feste Regeln für den Umgang mit Tichu', 'Das Netz machte zwei Fehler, die Mitspieler ärgern: Ein Partner mit großem Tichu bekam manchmal keine Topkarte, und der Drachen-Stich ging oft an den Gegner mit Tichu. Zwei Regeln im Code sollten das verbieten.', 'Kein messbarer Gewinn (+0,3 ± 0,5 Punkte je Runde). Die Regeln sind wieder entfernt: Die KI soll so etwas selbst lernen.']],
                 names: ['nnet-290k-v1a', 'nnet-290k-v1b', 'nnet-290k-v1c', 'nnet-290k-v1d'],
                 conclusion: [`TD-Lernen hilft: Alle drei Netze sind stärker als nnet-290k-v1a, das ohne TD-Lernen gleich lange weiterlernte.
                     Zwischen 80, 50 und 20 % ist kein Unterschied nachweisbar. Übernommen wird der mittlere Wert.`, ['Ausgewähltes Netz: ', 'nnet-290k-v1c']] },
@@ -103,7 +104,7 @@ const GENERATIONS = [
                 motive: ['Das Netz hatte im Selbstspiel etwas verlernt. Nach dem Vortraining mit Menschen gab es den Drachen-Stich nur in 12 % der Fälle dem Gegner mit Tichu, nach dem Selbstspiel in 32 %. Gute Menschen tun das in 10 %.',
                     'Solche Situationen sind selten, und ihr Schaden geht im Kartenglück unter. Deshalb sollten gute Menschen dauerhaft Lehrer bleiben: Zu jedem Lernschritt kommen einige ihrer Entscheidungen dazu.',
                     'Auch der Bombenfehler wurde hier behoben. Im Vortraining kamen nur geworfene Bomben vor, nie der Normalfall, dass jemand seine Bombe behält. Seit beides vorkommt, darf das Netz wieder selbst über Bomben entscheiden.'],
-                dead: [['Aus dem Vergleich zweier Möglichkeiten lernen', 'Dieselbe Runde wird mit beiden Möglichkeiten zu Ende gespielt, das Netz lernt aus dem Unterschied.', 'Nach 3000 Runden waren die Ergebnisse noch zu ungenau. Zum Prüfen, ob etwas ein Fehler ist, blieb das Verfahren. Die Idee kehrt in Generation 7.3 zurück, dort hilft sie.']],
+                dead: [['Aus dem Vergleich zweier Möglichkeiten lernen', 'Dieselbe Runde wird mit beiden Möglichkeiten zu Ende gespielt, das Netz lernt aus dem Unterschied.', 'Nach 3000 Runden waren die Ergebnisse noch zu ungenau. Zum Prüfen, ob etwas ein Fehler ist, blieb das Verfahren.']],
                 info: ['Gezielt üben', [`Vor diesem Schritt wurde gemessen, wo die Netze anders spielen als gute Menschen. In sechs Spielsituationen wählten sie öfter das Unübliche, ohne dass
                     es ihnen nützte. Diese sechs werden ab jetzt gezielt geübt: Aus ihnen stammt die Hälfte der menschlichen Vorbilder, die andere Hälfte ist beliebig.`,
                     'Vorgeschrieben wird dem Netz dabei nichts. Es sieht nur öfter, was Menschen in dieser Lage getan haben.']],
@@ -111,8 +112,7 @@ const GENERATIONS = [
                     dieses Schritts, nach 400.000 Runden mit gezieltem Üben.`, ['Die 26 Kriterien sind von Hand formulierte Prüfregeln aus eigener Expertise.'],
                     [`Rot bei Nachher ist nur eine Zeile: Das Netz lässt einem Gegner zu oft einen Stich mit mindestens 20 Punkten. Das tut es jetzt in 50 % der Fälle, vorher in 36 %, Menschen in 39 %. Es kostet
                         im Schnitt rund 4 Punkte.`,
-                    `Das ist eine Nebenwirkung des Lernens von Menschen: Ohne menschliche Vorbilder (nnet-290k-v2a) bleibt es bei 36 %, und je mehr Gewicht die Vorbilder haben, desto mehr schadet es.
-                        Ab 3.5 ist die Schwäche wieder weg.`]],
+                    `Das ist eine Nebenwirkung des Lernens von Menschen: Ohne menschliche Vorbilder (nnet-290k-v2a) bleibt es bei 36 %, und je mehr Gewicht die Vorbilder haben, desto mehr schadet es.`]],
                 names: ['nnet-290k-v2a', 'nnet-290k-v2b', 'nnet-290k-v2c', 'nnet-290k-v2d'], control: 'nnet-290k-v2a',
                 conclusion: [`Menschen als Lehrer machen das Netz viel menschlicher. Mit Gewicht 0,10 ist es auch am stärksten, 0,30 kostet wieder Spielstärke.`,
                     `Hier wurde noch etwas geändert: Die Netze mit Menschen entscheiden selbst über Bomben außer der Reihe, bei der Kontrolle tut es der heuristik-v1. Mit dessen

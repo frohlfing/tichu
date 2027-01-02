@@ -1290,7 +1290,7 @@ außerdem waren Runden dabei, die gegen unsere Hausregeln verstoßen (rund 14 %)
 
 **Neue Auswahl:** Für jedes der 7.654 Vorbilder werden bis zu 22 Partien gezogen, ohne Spielerwechsel und ohne Hausregel-Verstöße: 126.600
 Partien, 1.000.000 Runden. Die 100 häufigsten Vorbilder liefern noch 10 %. Inzwischen ersetzt durch
-eine Ziehung einzelner Runden, siehe `Brettspielwelt.md`, Auswahl zum Lernen.
+eine Ziehung einzelner Runden, siehe `Brettspielwelt.md`, bsw-sample-v3.
 
 **Lernen daraus:** Ein neuer Schätzer lernt aus der neuen Auswahl (`human-316k-v2`), danach lernt `nnet-290k-v5b` damit
 weiter. Kontrolllauf ist `nnet-290k-v6a`: dasselbe Netz, bisherige Auswahl, bisheriger Schätzer, je 400 000 Runden. In beiden Läufen sagt
@@ -1321,7 +1321,7 @@ menschlicher und lernt nichts mehr, was gegen unsere Hausregeln verstößt.
 **Anlass:** Kurz vor dem Aus riskiert man beim großen Tichu häufig alles. Das Netz kennt den Spielstand zwar, in den menschlichen
 Beispielen war er aber ausgewürfelt. Von Menschen lernte es also, dass er keine Rolle spielt.
 
-**Behoben:** Der Stand vor jeder Runde steht in der Datenbank (`score_cum_20`, `score_cum_31`) und ist jetzt in `human.npz` enthalten
+**Behoben:** Der Stand vor jeder Runde steht in der Datenbank (`score_cum_20`, `score_cum_31`) und ist jetzt in `bsw-sample-v3.npz` enthalten
 (Feld `totals`, `prepare.py`).
 
 **Messung:** Ansagen je 100 Entscheidungen, gute Menschen und Netze mit denselben Händen, 200 000 Runden. `k3` steht für

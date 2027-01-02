@@ -657,9 +657,8 @@ function next_step(array $table, float $now): array
     if ($game['phase'] === 'roundover') {
         return start_recording($table, start_round($game));
     }
-    // Wer nicht gefragt ist, kommt zuerst: Er könnte eine Bombe werfen.
     $pending = pending_actions($game);
-    foreach ([...array_diff([0, 1, 2, 3], array_keys($pending)), ...array_keys($pending)] as $player) {
+    foreach (asking_order($game) as $player) {
         if (is_agent($table, $player)) {
             select_net($table['options']['net']);
             $step = agent_action($game, $player, true);

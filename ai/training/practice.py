@@ -6,6 +6,8 @@ entweder ein Probespiel mit den echten Karten (--worlds 0) oder der Durchschnitt
 Mit --wishes übt es auch den Wunsch und das Verschenken des Drachens. Alles andere (Schupfen, großes Tichu, Bomben außer der Reihe) soll
 bleiben, wie es am Anfang war.
 
+Mit player=<Lauf> spielt und benotet ein festes Netz, und dieses hier lernt nur. So üben große Netze so schnell wie kleine.
+
 Aufruf: python ai/training/practice.py <Name> --set start=nnet-316k-v6-avg teacher=nnet-316k-v6-avg ... [--rounds 120000] [--worlds 0]
 """
 
@@ -59,7 +61,7 @@ class Practice(Training):
 
     def rate(self) -> tuple:
         """Spielt Runden und benotet Züge. Rückgabe: gepackte Merkmale, Möglichkeiten je Entscheidung, Noten, erste Zeilen."""
-        nets = own_nets(engine_weights(self.average.state_dict()))
+        nets = own_nets(engine_weights((self.player or self.average).state_dict()))
         jobs = [self.pool.submit(rate_moves, ROUNDS // self.workers, random.getrandbits(31), nets, SHARE, TOP, self.worlds, *self.chances, self.wishes) for _ in range(self.workers)]
         parts = [job.result() for job in jobs]
         xs, sizes, notes = (np.concatenate([part[i] for part in parts]) for i in range(3))

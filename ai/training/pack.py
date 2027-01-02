@@ -65,7 +65,7 @@ def pack_program(target: zipfile.ZipFile) -> None:
 
 def pack_data(target: zipfile.ZipFile) -> None:
     """Dateien, die jeder Lauf braucht."""
-    for name in ("human.npz", "win_chances.npz"):
+    for name in ("bsw-sample-v3.npz", "win_chances.npz"):
         target.write(TRAINING / name, f"data/training/{name}", zipfile.ZIP_STORED)
 
 

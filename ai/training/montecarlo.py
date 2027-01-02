@@ -61,7 +61,7 @@ def measure_error(args: argparse.Namespace, nets: tuple, pool: ThreadPoolExecuto
     :return: error = Fehler und Standardfehler, alone = dasselbe für das Netz allein, change = Unterschied und Standardfehler,
              choices = Entscheidungen, tried = davon mit Probespielen geprüft, other = davon anders gewählt als das Netz.
     """
-    humans, judge, net = HumanGames(pool, "human-check.npz"), load_net(JUDGE), load_net(args.net)
+    humans, judge, net = HumanGames(pool, "bsw-sample-check.npz"), load_net(JUDGE), load_net(args.net)
 
     def task(a: int) -> tuple:
         """Ein Teil zu SHARE Runden: je Entscheidung Gewicht und ob das Netz bzw. der Probespieler Unübliches wählt."""

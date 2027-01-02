@@ -2,7 +2,7 @@
 Bestimmt die Punkte der Regeln des heuristik-v2 aus Partien guter Spieler der Brettspielwelt und schreibt sie in
 agents/heuristic_v2_rules.py. Die Punkte werden so gewählt, dass die Wahl der Menschen möglichst wahrscheinlich ist (Softmax).
 
-Geprüft wird an Prüfpartien (human-check.npz): Fehler von heuristik-v1 und -v2 von 0 (menschlich) bis 1,
+Geprüft wird an Prüfpartien (bsw-sample-check.npz): Fehler von heuristik-v1 und -v2 von 0 (menschlich) bis 1,
 wie in rate.py.
 
 Aufruf: python ai/training/fit_rules.py [--rounds 8000] [--workers 4] [--check]
@@ -422,7 +422,7 @@ def main() -> None:
     judge = load_net(JUDGE)[0]
     with ThreadPoolExecutor(args.workers) as pool:
         if args.check:
-            parts = load("human-check.npz", 10 ** 9)
+            parts = load("bsw-sample-check.npz", 10 ** 9)
             hits = sum(job.result()[2] for job in [pool.submit(walk, -1, i, judge, *part) for i, part in enumerate(parts)])
             print(f"{'Fehler (0 = menschlich)':24} {'v1':>7} {'v2':>7}")
             for title, sums in zip((*TITLES, "alle"), (*hits, hits.sum(0))):
@@ -431,7 +431,7 @@ def main() -> None:
         for number, kind in enumerate(KINDS):
             if kind in args.kinds:
                 # Züge gibt es viele, die anderen Entscheidungen sind selten
-                parts = load("human.npz", args.rounds if kind == "MOVE" else 5 * args.rounds)
+                parts = load("bsw-sample-v3.npz", args.rounds if kind == "MOVE" else 5 * args.rounds)
                 found = [job.result() for job in [pool.submit(walk, number, i, judge, *part) for i, part in enumerate(parts)]]
                 rows, sizes = (np.concatenate([part[i] for part in found]) for i in range(2))
                 points = fit(rows, sizes, len(getattr(rules, f"{kind}_RULES")))

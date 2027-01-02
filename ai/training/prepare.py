@@ -1,5 +1,5 @@
 """
-Wandelt Partien der Brettspielwelt in ein kompaktes Format zum Lernen um: data/training/human.npz (ohne Spielernamen).
+Wandelt Partien der Brettspielwelt in ein kompaktes Format zum Lernen um: data/training/bsw-sample-v3.npz (ohne Spielernamen).
 
 Auswahl nach docs/Brettspielwelt.md:
 1. Infrage kommen fehlerfreie Partien ohne Spielerwechsel, in denen alle vier Spieler mindestens 50 Partien Erfahrung haben.
@@ -10,7 +10,7 @@ Auswahl nach docs/Brettspielwelt.md:
 
 Gelernt wird später nur von den Vorbildern, außer in Runden mit einer verfrühten Tichu-Ansage von ihnen (Feld "good").
 
-Jeder Teil wird einzeln in data/training/human/ gespeichert; ein neuer Aufruf mit derselben Zahl Runden macht dort weiter.
+Jeder Teil wird einzeln in data/training/bsw-sample-v3/ gespeichert; ein neuer Aufruf mit derselben Zahl Runden macht dort weiter.
 Ob die Stichprobe zur Gesamtheit passt, prüft ai/bsw/report.py (Teil vergleich).
 
 Aufruf: python ai/training/prepare.py [--rounds 1000000] [--processes 4]
@@ -28,16 +28,16 @@ import config
 DATABASE = Path(config.DATA_PATH, "bsw", "bsw.sqlite")
 """Die Partien."""
 
-TARGET = Path(config.DATA_PATH, "training", "human.npz")
+TARGET = Path(config.DATA_PATH, "training", "bsw-sample-v3.npz")
 """Ergebnis."""
 
-CHECK = Path(config.DATA_PATH, "training", "human-check.npz")
+CHECK = Path(config.DATA_PATH, "training", "bsw-sample-check.npz")
 """Prüfpartien: übrige Runden, aus denen kein Netz je gelernt hat, für rate.py."""
 
-OLDER = ("human-partien.npz", "human-bloecke.npz")
+OLDER = ("bsw-sample-v2.npz", "bsw-sample-v1.npz")
 """Frühere Stichproben, aus denen ältere Netze gelernt haben."""
 
-PARTS = Path(config.DATA_PATH, "training", "human")
+PARTS = Path(config.DATA_PATH, "training", "bsw-sample-v3")
 """Zwischenergebnisse, eine Datei je Teil."""
 
 NAMES = ("decks", "given", "announced", "wish", "dragon", "good", "score", "totals", "lengths", "games", "numbers",

@@ -163,8 +163,7 @@ $slowest = 0;
 for ($i = 0; $i < $rounds; $i++) {
     $game = new_game();
     while (!$game['score']) {
-        foreach ([...array_keys(array_diff_key([1, 1, 1, 1], pending_actions($game))),
-                     ...array_keys(pending_actions($game))] as $player) {
+        foreach (asking_order($game) as $player) {
             $start = hrtime(true);
             $step = $player % 2 === $i % 2 ? agent_action($game, $player) : random_action($game, $player);
             $slowest = max($slowest, hrtime(true) - $start);

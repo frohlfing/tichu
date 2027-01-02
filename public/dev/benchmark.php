@@ -42,9 +42,7 @@ function timed_round(): array
     $what = '';
     $game = start_round(new_game());
     while ($game['phase'] !== 'roundover' && $game['phase'] !== 'gameover') {
-        // Dieselbe Reihenfolge wie next_step() in tables.php: Wer nicht gefragt ist, könnte eine Bombe werfen
-        $pending = array_keys(pending_actions($game));
-        foreach ([...array_diff([0, 1, 2, 3], $pending), ...$pending] as $player) {
+        foreach (asking_order($game) as $player) {
             $start = hrtime(true);
             $step = agent_action($game, $player, true);
             $time = (hrtime(true) - $start) / 1e9;

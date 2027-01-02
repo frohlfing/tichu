@@ -40,7 +40,7 @@ aufrufen, das dauert einige Minuten. Die sieben Teile lassen sich auch einzeln n
 | `spieler`  | Erfahrung der Spieler, unsinnige Tichu-Ansagen                             |
 | `auswahl`  | Was je nach verlangter Erfahrung und Gewinnquote übrig bleibt              |
 | `ziehung`  | Wie viele Runden je Vorbild nötig sind, um auf eine bestimmte Menge zu kommen |
-| `training` | Was davon in der Stichprobe zum Lernen steckt (`data/training/human.npz`)  |
+| `training` | Was davon in der Stichprobe zum Lernen steckt (`data/training/bsw-sample-v3.npz`)  |
 | `vergleich` | Ob die Stichprobe zur Gesamtheit passt (`ai/bsw/sample.py`)               |
 
 ## Was in den Daten steckt
@@ -78,30 +78,34 @@ geht deshalb über den ganzen Zeitraum, damit sie nicht nur eine Phase zeigt.
 - Der Mittelwert liegt bei +7, nicht bei null: Team 20 schneidet etwas besser ab. Den Grund kennen wir nicht. Beim Lernen wird jede Runde
   aus Sicht des jeweiligen Spielers betrachtet.
 
-## Auswahl zum Lernen
+## Die Stichproben zum Lernen
+
+Die Netze lernen nicht aus allen Partien, sondern aus einer Stichprobe von rund einer Million Runden. Davon gab es bisher drei Versionen, sie liegen
+in `data/training/`:
+
+| Stichprobe                   | Gezogen wurden                          | Runden    | aus so vielen Partien | Vorbilder | Netze                                          |
+|------------------------------|-----------------------------------------|-----------|-----------------------|-----------|------------------------------------------------|
+| `bsw-sample-v1.npz`          | 80 zufällige Blöcke der Datenbank       | 1.066.041 | 114.568               | 5.639     | alle bis `nnet-290k-v6a` und `human-316k-v1`   |
+| `bsw-sample-v2.npz`          | bis zu 22 ganze Partien je Vorbild      | 1.000.000 | 126.600               | 7.654     | `human-316k-v2` und `nnet-290k-v6b`            |
+| **`bsw-sample-v3.npz`**      | bis zu 256 einzelne Runden je Vorbild   | 1.000.000 | 433.842               | 7.652     | alle ab `human-316k-v3` und `nnet-290k-v7a`    |
+
+Aktuell ist v3. Aus v1 und v2 lernt kein Netz mehr. `prepare.py` braucht sie nur noch, damit in den Prüfpartien keine Runde steht, aus der schon ein
+Netz gelernt hat.
+
+### Gemeinsame Grundlagen
 
 Kurz gefasst:
 
 1. Infrage kommen Partien ohne Fehler und ohne Spielerwechsel, in denen **alle vier Spieler erfahren** sind.
 2. **Vorbilder** sind die erfolgreichen unter ihnen. Mindestens eins muss am Tisch sitzen.
-3. Für **jedes Vorbild werden zufällig gleich viele Runden** gezogen, aus allen seinen Partien. Das ist die Stichprobe.
+3. Aus diesen Partien wird die Stichprobe gezogen. Wie, unterscheidet die drei Versionen.
 4. Runden, die gegen unsere Hausregeln verstoßen, fallen weg.
 5. Alle übrigen Runden werden nachgespielt. Gelernt wird nur aus den Entscheidungen der Vorbilder.
 
-| Stichprobe                          | Anzahl  |
-|-------------------------------------|---------|
-| Runden                              | 1.000.000 |
-| aus so vielen Partien               | 433.842 |
-| erfahrene Spieler                   | 16.282  |
-| davon Vorbilder                     | 7.652   |
-| Plätze, von denen gelernt wird      | 60 %    |
+#### Welche Partien?
 
-Die Zahlen in diesem Kapitel liefern die Teile `auswahl`, `ziehung`, `training` und `vergleich` der Auswertung.
-
-### 1. Welche Partien?
-
-`ai/training/prepare.py` wählt sie aus der Datenbank aus und schreibt die Runden ohne Spielernamen nach
-`data/training/human.npz`.
+`ai/training/prepare.py` wählt sie aus der Datenbank aus und schreibt die Runden ohne Spielernamen nach `data/training/`. v1 entstand noch ohne die
+Prüfung auf Spielerwechsel und Hausregeln.
 
 - **Fehlerfrei** (`error_code = 0`): zu Ende gespielt, alle Züge regelgerecht, Punkte stimmen.
 - **Ohne Spielerwechsel** (`player_changed = 0`): Alle vier blieben bis zum Ende am Tisch.
@@ -142,7 +146,7 @@ Ob das Netz mit 20 oder 200 besser lernt, ist nicht ausprobiert.
 Die Gewinnquote hängt auch von Partner und Gegnern ab. Unter lauter starken Spielern gewinnt trotzdem immer nur ein Team.
 
 **Ändert sich das Spielverhalten?** Gemessen an den 26 Kriterien aus `ai/training/lib/criteria.py` (NNet.md, Spielverhalten) kaum. Ausgezählt
-wurden 912.108 Runden der früheren Stichprobe aus zufälligen Blöcken:
+wurden 912.108 Runden aus `bsw-sample-v1`:
 
 | Kriterium (Anteil in %)                                | ab 50 | ab 200 | ab 1000 | Quote bis 50 % | 50 bis 55 % | über 60 % |
 |--------------------------------------------------------|-------|--------|---------|----------------|-------------|-----------|
@@ -156,27 +160,72 @@ wurden 912.108 Runden der früheren Stichprobe aus zufälligen Blöcken:
 - **Die Stichprobe reicht:** Ihre beiden Hälften weichen im Mittel nur um 0,12 Prozentpunkte voneinander ab. Alle Partien auszuwerten
   würde diese Werte kaum verschieben.
 
-### 2. Von welchen Spielern lernt das Netz?
+#### Von welchen Spielern lernt das Netz?
 
 - Nur von Spielern mit einer bisherigen Gewinnquote von über 50 % (`players_rounds.win_rate > 0.5`). Die anderen spielen in der
   Runde mit, ihre Entscheidungen werden aber nicht gelernt.
 - Hat jemand in einer Runde verfrüht Tichu angesagt, ohne direkt danach selbst Karten auszuspielen (`is_tichu_premature`), zählen auch
   dessen Entscheidungen in dieser Runde nicht. Das ist selten: 261.088 von 19,5 Mio. Ansagen, 1,3 %.
 
-### 3. Wie viele Runden je Vorbild?
+#### Welche Entscheidungen?
+
+`ai/training/pretrain.py` spielt die Runden nach (`lib/human.py`) und lernt daraus.
+
+- Großes und kleines Tichu, Schupfen, Ausspielen und Passen, Wunsch, Drache verschenken und Bomben außer der Reihe.
+- Beim Ausspielen zählen nur Situationen mit mehr als einer Möglichkeit.
+- Zu jeder Entscheidung lernt das Netz, wie die Runde ausging und was der Mensch gewählt hat.
+- Rund 0,7 % der Runden fallen noch heraus, weil sie sich mit unseren Regeln nicht genau nachspielen lassen.
+- Die letzten 1500 Runden dienen nur zur Kontrolle.
+
+#### Prüfpartien
+
+Was beim Ziehen von v3 nach der Million übrig bleibt, schreibt `prepare.py` nach `data/training/bsw-sample-check.npz`. Runden, deren Partie in der
+Stichprobe vorkommt oder die in v1 oder v2 standen, fehlen darin. Es bleiben rund 2.600 Runden, aus denen kein Netz je
+gelernt hat. Damit bewertet `ai/training/rate.py` die KI.
+
+### bsw-sample-v1: zufällige Blöcke
+
+Gezogen wurden 80 zufällige Blöcke der Datenbank, also jeweils viele aufeinanderfolgende Partien.
+
+**Was daran nicht gut war:**
+
+- **Vielspieler prägten das Bild:** Die 100 häufigsten Vorbilder lieferten 20 % aller Beispiele.
+- **Falsche Vorbilder für unsere Regeln:** Rund 14 % der Runden verstießen gegen unsere Hausregeln. Auch Spielerwechsel waren nicht ausgeschlossen.
+
+### bsw-sample-v2: gleich viele Partien je Vorbild
+
+Für jedes der 7.654 Vorbilder wurden bis zu 22 ganze Partien gezogen, ohne Spielerwechsel und ohne Verstöße gegen die Hausregeln. Die 100
+häufigsten Vorbilder lieferten damit nur noch 10 % der Beispiele.
+
+- **Wirkung:** Das Netz wurde nicht stärker, im Mittel aber ein wenig menschlicher (`NNet.md`, Protokoll 21).
+- **Was noch störte:** Die Million Runden stammte aus nur 126.600 Partien. Runden einer Partie ähneln sich aber. Deshalb zieht v3 einzelne Runden.
+
+### bsw-sample-v3: gleich viele Runden je Vorbild (aktuell)
+
+| Stichprobe                          | Anzahl    |
+|-------------------------------------|-----------|
+| Runden                              | 1.000.000 |
+| aus so vielen Partien               | 433.842   |
+| erfahrene Spieler                   | 16.282    |
+| davon Vorbilder                     | 7.652     |
+| Plätze, von denen gelernt wird      | 60 %      |
+
+Die Zahlen liefern die Teile `auswahl`, `ziehung`, `training` und `vergleich` der Auswertung.
+
+#### Wie viele Runden je Vorbild?
 
 Infrage kommen 1.207.204 Partien mit 11,1 Mio. Runden und 7.654 Vorbildern. Manche haben darin nur eine Handvoll Runden, eines hat 234.296.
 Zöge man einfach zufällige Runden, prägten die Vielspieler das Bild: Die 100 häufigsten Vorbilder lieferten dann 20 % aller Beispiele.
 Deshalb werden **je Vorbild gleich viele Runden** gezogen. So lernt das Netz eher das, worin sich viele gute Spieler einig sind, als den
 Stil einzelner. Teil `ziehung`:
 
-| Runden je Vorbild | Runden     | aus so vielen Partien | Beispiele der 100 häufigsten Vorbilder |
-|-------------------|------------|-----------------------|----------------------------------------|
-| 100               | 542.076    | 274.722               | 9,5 %                                  |
-| 200               | 975.591    | 414.621               | 9,8 %                                  |
-| **256**           | 1.191.362  | 473.092               | 9,9 %                                  |
-| 500               | 1.994.113  | 648.909               | 10,3 %                                 |
-| alle              | 11.142.894 | 1.207.204             | 19,9 %                                 |
+| höchstens so viele Runden je Vorbild | Runden insgesamt | aus so vielen Partien | Beispiele der 100 häufigsten Vorbilder |
+|--------------------------------------|------------------|-----------------------|----------------------------------------|
+| 100                                  | 542.076          | 274.722               | 9,5 %                                  |
+| 200                                  | 975.591          | 414.621               | 9,8 %                                  |
+| **256**                              | 1.191.362        | 473.092               | 9,9 %                                  |
+| 500                                  | 1.994.113        | 648.909               | 10,3 %                                 |
+| alle                                 | 11.142.894       | 1.207.204             | 19,9 %                                 |
 
 - **Einzelne Runden statt ganzer Partien:** Runden einer Partie ähneln sich, denn es sind dieselben Spieler und ein zusammenhängender
   Spielstand. Verteilt auf viele Partien sagen gleich viele Runden mehr aus. Im Mittel sind es 2,3 Runden je Partie.
@@ -190,9 +239,6 @@ Stil einzelner. Teil `ziehung`:
 - **Kontrolle:** Runden derselben Partie stehen beieinander. So stammt keine der letzten 1500 Runden, die zur Kontrolle dienen, aus einer
   Partie, aus der auch gelernt wird.
 - Der Zufall ist fest eingestellt: Derselbe Aufruf zieht dieselben Runden.
-- **Prüfpartien:** Was nach der Million übrig bleibt, schreibt `prepare.py` nach `data/training/human-check.npz`. Runden, deren Partie in der
-  Stichprobe vorkommt oder die in einer früheren Stichprobe standen, fehlen darin. Es bleiben rund 2.600 Runden, aus denen kein Netz je
-  gelernt hat. Damit bewertet `ai/training/rate.py` die KI.
 
 #### Passt die Stichprobe zur Gesamtheit?
 
@@ -219,23 +265,6 @@ Karten, Bomben, Wünsche, Drache, Doppelsiege, Ergebnis der Runde, Punktestand, 
   der Abstand größer als der doppelte Zufall; so viele wären auch bei einer perfekten Ziehung zu erwarten.
 - **Gewollt anders** als die ungewichtete Gesamtheit sind Erfahrung, Jahr und damit etwas das große Tichu: Dort zählen Vielspieler
   entsprechend mehr. Sie sagen das große Tichu öfter an und spielten häufiger in den späteren Jahren.
-
-#### Frühere Stichproben
-
-| Datei in `data/training/` | Ziehung                                     | Partien | Runden    | Vorbilder | Netze                    |
-|---------------------------|---------------------------------------------|---------|-----------|-----------|--------------------------|
-| `human-bloecke.npz`       | 80 zufällige Blöcke der Datenbank, ohne Prüfung auf Spielerwechsel und Hausregeln | 114.568 | 1.066.041 | 5.639 | alle bis `nnet-290k-v6a` und `human-316k-v1` |
-| `human-partien.npz`       | bis zu 22 ganze Partien je Vorbild          | 126.600 | 1.000.000 | 7.654     | `human-316k-v2`      |
-
-### 4. Welche Entscheidungen?
-
-`ai/training/pretrain.py` spielt die Runden nach (`lib/human.py`) und lernt daraus.
-
-- Großes und kleines Tichu, Schupfen, Ausspielen und Passen, Wunsch, Drache verschenken und Bomben außer der Reihe.
-- Beim Ausspielen zählen nur Situationen mit mehr als einer Möglichkeit.
-- Zu jeder Entscheidung lernt das Netz, wie die Runde ausging und was der Mensch gewählt hat.
-- Rund 0,7 % der Runden fallen noch heraus, weil sie sich mit unseren Regeln nicht genau nachspielen lassen.
-- Die letzten 1500 Runden dienen nur zur Kontrolle.
 
 ## Was noch möglich wäre
 

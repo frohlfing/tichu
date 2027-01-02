@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Gemeinsamer Teil der Trainingsseiten training.php und training2.php: liest die Läufe und Messwerte aus data/report/ und
+ * Gemeinsamer Teil der Trainingsseiten training.php, training2.php und training3.php: liest die Läufe und Messwerte aus data/report/ und
  * beantwortet den Aufruf mit ?data.
  *
  * GET ...?data -> {"versions": alle Agenten im Vergleich, "missed": versäumte Tichus (missed.py), "arena": Endbewertung (arena.py), "arena2": die von Teil 2, "duel": Anwärter direkt gegen die KI am Tisch, "duel2": Probespieler gegen dasselbe Netz ohne Probespiele, "scale": Skala von Zufall bis Hellseher (scale.py), "runs": [{name, running, config, metrics, decisions, criteria}]}
@@ -28,7 +28,7 @@ function read_runs(): array
             'running' => is_running(basename($dir)),
             'config' => read_result("$dir/config.json"),
             'metrics' => array_values(array_filter($metrics, fn($entry, $i) => isset($entry['match']) || isset($entry['heuristic'])
-                || isset($entry['agree']) || $i === $last,
+                || isset($entry['agree']) || isset($entry['hits']) || $i === $last,
                 ARRAY_FILTER_USE_BOTH)),
             'decisions' => read_result("$dir/decisions.json"),
             'criteria' => read_result("$dir/criteria.json"),

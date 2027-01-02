@@ -26,7 +26,13 @@ const EXPIRES = 3600;
 const JOB_FILES = '~^(config\.json|metrics\.jsonl|state\.pt|nets/\d{6}\.pt)$~D';
 
 /**
- * Schätzt, wann ein Job fertig ist, aus dem Tempo der letzten 20 Durchläufe.
+ * Nach so vielen Sekunden ohne neuen Durchlauf gilt ein Training als unterbrochen.
+ * @var int
+ */
+const PAUSE = 1800;
+
+/**
+ * Schätzt, wann ein Job fertig ist, aus dem Tempo der letzten 20 Durchläufe. Eine Pause zählt nicht mit.
  * @param string[] $lines Zeilen aus metrics.jsonl
  * @param int $total Runden am Ende
  * @return int|null Zeitpunkt, null = noch zu wenig Durchläufe
@@ -34,13 +40,20 @@ const JOB_FILES = '~^(config\.json|metrics\.jsonl|state\.pt|nets/\d{6}\.pt)$~D';
 function estimate_finish(array $lines, int $total): ?int
 {
     $entries = array_map(fn($line) => json_decode($line, true), array_slice($lines, -21));
+    for ($i = count($entries) - 1; $i > 0; $i--) {
+        if ($entries[$i]['time'] - $entries[$i - 1]['time'] > PAUSE) {
+            $entries = array_slice($entries, $i);
+            break;
+        }
+    }
     $first = array_first($entries);
     $last = array_last($entries);
     if (count($entries) < 3) {
         return null;
     }
     $speed = ($last['rounds'] - $first['rounds']) / max(1, $last['time'] - $first['time']);
-    return (int)($last['time'] + ($total - $last['rounds']) / $speed);
+    $start = time() - $last['time'] > PAUSE ? time() : $last['time'];
+    return (int)($start + ($total - $last['rounds']) / $speed);
 }
 
 /**

@@ -1,5 +1,5 @@
 """
-Schreibt das Netz eines Laufs für PHP: public/api/lib/nets/<Name am Tisch>.php. Danach lässt es sich in den Optionen auswählen (net.php).
+Schreibt das Netz eines Laufs für PHP: data/training/final/<Name am Tisch>.php. Danach lässt es sich in den Optionen auswählen (net.php).
 
 Aufruf: python ai/training/export.py <Name> [--table tichu-316k-v1]
         --table: Name am Tisch, sonst heißt das Netz dort wie der Lauf
@@ -14,7 +14,7 @@ import torch
 import config
 from lib.net import engine_weights
 
-TARGET = Path(config.DATA_PATH, "..", "public", "api", "lib", "nets").resolve()
+TARGET = Path(config.DATA_PATH, "training", "final")
 """Ordner der Netze für PHP."""
 
 

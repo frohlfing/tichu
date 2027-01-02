@@ -186,7 +186,7 @@ def main() -> None:
         for name in args.names:
             rounds = None if name in AGENTS or name == HUMANS else args.rounds
             if name == HUMANS:
-                data = np.load(training / "human-check.npz")
+                data = np.load(training / "bsw-sample-check.npz")
                 lengths, limits = data["lengths"], np.linspace(0, len(data["lengths"]), count + 1).astype(int)
                 starts, moves = np.concatenate([[0], np.cumsum(lengths)]), data["moves"].astype(np.int64)
                 fields = [data[key].astype(np.int64) for key in ("decks", "given", "announced")] + [data["good"], lengths]

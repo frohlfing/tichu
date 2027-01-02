@@ -1,6 +1,6 @@
 """
 Bewertet ein Netz für das Dashboard (public/dev/report/index.php), nur mit Partien, die es im Training nie gesehen hat:
-- Menschlichkeit: Entscheidungen guter Spieler aus data/training/human-check.npz (prepare.py). Der Fehler geht von 0 (wählt immer
+- Menschlichkeit: Entscheidungen guter Spieler aus data/training/bsw-sample-check.npz (prepare.py). Der Fehler geht von 0 (wählt immer
   das Übliche) bis 1 (nie). Was üblich ist und wie einig sich Menschen sind, schätzt der Menschenkenner.
 - Spielstärke: ganze Partien mit neu gemischten Karten gegen die Referenz, den Menschenkenner und die beiden Heuristiken.
 Schreibt data/training/<Name>/rating.json.
@@ -65,7 +65,7 @@ def main() -> None:
     args = parser.parse_args()
     judge = load_net(JUDGE)
     with ThreadPoolExecutor(args.workers) as pool:
-        humans = HumanGames(pool, "human-check.npz")
+        humans = HumanGames(pool, "bsw-sample-check.npz")
         rounds = len(humans.data["score"])
         data = humans.load(range(0, rounds, SHARE))
         result = {"time": int(time.time()), "rounds": rounds, "choices": len(data[1]), "judge": JUDGE, "reference": REFERENCE,

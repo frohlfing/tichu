@@ -2,7 +2,7 @@
 
 /**
  * Das trainierte Netz der KI: bewertet die Spielsituation nach jeder Möglichkeit, gewählt wird die beste. Es entscheidet alles.
- * Trainiert wird es mit ai/training/train.py und ai/training/export.py nach nets/ geschrieben. Dort können mehrere liegen;
+ * Trainiert wird es mit ai/training/train.py und ai/training/export.py nach data/training/final/ geschrieben. Dort können mehrere liegen;
  * welches spielt, sagt select_net().
  *
  * Die Merkmale müssen genau denen aus ai/training/lib/features.py entsprechen (geprüft mit test_engine.py).
@@ -14,7 +14,7 @@ require_once __DIR__ . '/game.php';
  * Ordner der Netze, je Netz eine Datei <Name>.php: je Schicht eine Zeile Gewichte je Eingang, die letzte Zeile sind die Schwellen.
  * @var string
  */
-const NETS_DIR = __DIR__ . '/nets';
+const NETS_DIR = __DIR__ . '/../../../data/training/final';
 
 /**
  * Netz, mit dem die KI spielt, wenn am Tisch nichts anderes eingestellt ist.

@@ -20,7 +20,7 @@ const PARTS = [
         'Was übrig bleibt, wenn alle vier Spieler mindestens so viele Partien hinter sich haben.'],
     'ziehung' => ['Ziehung: Wie viele Runden je Vorbild?',
         'Vorbilder sind erfahrene Spieler mit mehr als 50 % Gewinnquote. Je Vorbild werden zufällig gleich viele seiner Runden gezogen.'],
-    'training' => ['Stichprobe zum Lernen', 'Was in data/training/human.npz steckt.'],
+    'training' => ['Stichprobe zum Lernen', 'Was in data/training/bsw-sample-v3.npz steckt.'],
     'vergleich' => ['Vergleich: Passt die Stichprobe zur Gesamtheit?',
         'Gezählt wird, was die Vorbilder tun. Abstand: Stichprobe gegen die Gesamtheit, in der alle Vorbilder gleich zählen; ± ist der Zufall.'],
     'bestand' => ['Bestand', 'Alles, was in der Datenbank steht.'],

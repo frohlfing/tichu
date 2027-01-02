@@ -110,6 +110,19 @@ function pending_actions(array $game): array
 }
 
 /**
+ * Reihenfolge, in der die KIs gefragt werden: erst alle, die nicht gefragt sind, denn sie könnten eine Bombe werfen. Sie
+ * kommen in der Zugreihenfolge dran, beginnend nach dem Spieler am Zug.
+ * @param array $game Spielstand
+ * @return int[] Alle vier Spieler
+ */
+function asking_order(array $game): array
+{
+    $pending = array_keys(pending_actions($game));
+    $order = array_map(fn($i) => ($game['turn'] + $i) % 4, [1, 2, 3, 4]);
+    return [...array_diff($order, $pending), ...$pending];
+}
+
+/**
  * Führt die Aktion eines Spielers aus.
  *
  *   grand   bool      großes Tichu ansagen oder nicht

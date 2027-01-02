@@ -141,14 +141,14 @@ def main() -> None:
     parser.add_argument("--php", default="php", help="PHP-Programm, z. B. C:/xampp/php/php.exe")
     parser.add_argument("--seconds", type=float, default=20, help="Spielzeit von PHP")
     parser.add_argument("--processes", type=int, default=6, help="gleichzeitige PHP-Prozesse")
-    parser.add_argument("--net", default="tichu-316k-v1", help="Name des Netzes in public/api/lib/nets/")
+    parser.add_argument("--net", default="tichu-316k-v1", help="Name des Netzes in data/training/final/")
     args = parser.parse_args()
     script = str(Path(__file__).with_suffix(".php"))
     processes = [subprocess.Popen([args.php, "-d", "xdebug.mode=off", "-d", "memory_limit=512M", script,
                                    str(args.seconds), str(i), args.net], stdout=subprocess.PIPE, text=True)
                  for i in range(args.processes)]
     count, work = Counter(), e.new_workspace()
-    file = Path(__file__).parents[2] / f"public/api/lib/nets/{args.net}.php"
+    file = Path(__file__).parents[2] / f"data/training/final/{args.net}.php"
     rows = subprocess.run([args.php, "-r", "echo json_encode(require $argv[1]);", str(file)], capture_output=True,
                           text=True, check=True).stdout
     net = tuple(np.array(layer, np.float32) for layer in json.loads(rows))

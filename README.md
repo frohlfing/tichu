@@ -205,6 +205,7 @@ tichu/                                  # Projektroot
  │    ├── online/                       # Aufzeichnungen vom Tisch, mit Namen: rounds.jsonl (Runden), reports.jsonl (Meldungen), games.jsonl (gewertete Partien), ratings.json (Tilo je Spieler)
  │    ├── tables/                       # Ein Tisch je Datei: Plätze und Spielstand
  │    └── training/                     # Trainierte Netze (nur lokal, nicht deployen)
+ │         └── final/                   # Netze am Tisch, erzeugt von ai/training/export.py; in den Optionen wählbar. Dieser Ordner wird mit deployt
  ├── docs/                              # Projektdokumentation (Markdown)
  ├── public/                            # Document Root
  │    ├── api/                          # API-Endpunkte
@@ -217,7 +218,6 @@ tichu/                                  # Projektroot
  │    │    │    ├── http.php            # JSON-Antworten, JSON-Body lesen, Token prüfen
  │    │    │    ├── montecarlo.php      # Probespieler: probiert Züge vorher aus (tichu-316k-v3)
  │    │    │    ├── net.php             # Trainiertes Netz der KI: trifft alle Entscheidungen
- │    │    │    ├── nets/               # Gewichte je Netz, erzeugt von ai/training/export.py; am Tisch in den Optionen wählbar
  │    │    │    ├── ratings.php         # Tilo: Spielstärke von Menschen und KI
  │    │    │    ├── records.php         # Runden und gemeldetes Fehlverhalten aufzeichnen
  │    │    │    └── tables.php          # Tische: Plätze, KI-Ersatz, Rückkehr, Sicht je Spieler, Speichern, Warten
@@ -299,7 +299,8 @@ zur Anwendung.
     - `index.php`: Übersicht mit der Bewertung der KI am Tisch, berechnet von `ai/training/rate.py`
     - `bsw.php`: Auswertung der Partien der Brettspielwelt, berechnet von `ai/bsw/report.py`
     - `training.php`: Training der KI als Diagramme, je Generation ein Kartenreiter (Teil 1, bis zur Endbewertung)
-    - `training2.php`: Teil 2, Generation 5; gemeinsam sind `training.js`, `training.css` und `training_data.php`
+    - `training2.php`: Teil 2, Generation 5 bis 7 und Endbewertung
+    - `training3.php`: Teil 3, Generation 8 und 9, Endbewertung und Skala; gemeinsam sind `training.js`, `training.css` und `training_data.php`
     - `report.css`, `tabs.js`: gemeinsames Aussehen und Kartenreiter
 
 **Wichtig:** `public/dev/` gehört **nicht dauerhaft** auf den Produktivserver. Nach Gebrauch dort löschen – ein
@@ -436,13 +437,13 @@ mehreren Arrays, jedes unter einem Namen. Die Zahlen stehen darin binär, also g
 Umwandlung geladen. JSON wäre viel größer und müsste Zahl für Zahl gelesen werden. Die Datenbank mit allen Partien hat 32 GB und ist für
 Abfragen gedacht, nicht dafür, viele tausend zufällige Runden je Minute nachzuspielen.
 
-| Datei             | Inhalt                                                          | Erzeugt von      |
-|-------------------|-----------------------------------------------------------------|------------------|
-| `human.npz`       | Stichprobe zum Lernen: 1.000.000 Runden der Brettspielwelt      | `prepare.py`     |
-| `human-check.npz` | Prüfpartien, aus denen kein Netz gelernt hat, gleich aufgebaut  | `prepare.py`     |
-| `win_chances.npz` | Gewinnchance je Spielstand                                      | `win_chances.py` |
+| Datei                  | Inhalt                                                          | Erzeugt von      |
+|------------------------|-----------------------------------------------------------------|------------------|
+| `bsw-sample-v3.npz`    | Stichprobe zum Lernen: 1.000.000 Runden der Brettspielwelt      | `prepare.py`     |
+| `bsw-sample-check.npz` | Prüfpartien, aus denen kein Netz gelernt hat, gleich aufgebaut  | `prepare.py`     |
+| `win_chances.npz`      | Gewinnchance je Spielstand                                      | `win_chances.py` |
 
-In `human.npz` hat jedes Feld einen Eintrag je Runde:
+In `bsw-sample-v3.npz` hat jedes Feld einen Eintrag je Runde:
 
 | Feld                   | Zahlen je Runde | Bedeutung                                                                                 |
 |------------------------|-----------------|-------------------------------------------------------------------------------------------|
@@ -512,7 +513,7 @@ Neustart zurück an den eigenen Platz; ohne Session geht es mit demselben Namen 
 
 Ein kleines neuronales Netz (`net.php`) entscheidet alles für die KI: Ansagen, Schupfen, Ausspielen, Bomben, Wunsch und Drache. Es
 bewertet jede Möglichkeit danach, wie gut sie für das eigene Team ist, und wählt die beste. Die Netze liegen in
-`public/api/lib/nets/`. In den Optionen wählt der Gastgeber, welches spielt. `tichu-316k-v3` ist die stärkste, aber auch die langsamste KI: Sie benutzt
+`data/training/final/` und damit nicht in Git. In den Optionen wählt der Gastgeber, welches spielt. `tichu-316k-v3` ist die stärkste, aber auch die langsamste KI: Sie benutzt
 dasselbe Netz wie `tichu-316k-v2` und probiert ihre Züge vorher aus (`montecarlo.php`, höchstens 3 s je Zug). Fehlt das Netz, spielt die KI nach festen Regeln (`agent.php`).
 
 Gelernt hat das Netz aus Partien der Brettspielwelt und danach aus Partien gegen sich selbst. Das Training läuft in Python auf dem
@@ -523,6 +524,13 @@ eigenen Rechner (`ai/`), nicht auf dem Webspace.
 - [docs/Wahrscheinlichkeitsberechnung.md](docs/Wahrscheinlichkeitsberechnung.md): Mathematik, statistik-v1 und -v2 und warum genaue Wahrscheinlichkeiten nicht reichen
 - [docs/Brettspielwelt.md](docs/Brettspielwelt.md): Herkunft und Auswahl der Partien
 - [docs/Literatur.md](docs/Literatur.md): Studienarbeiten und Auswertungen zu Tichu und verwandten Spielen und was wir davon mitnehmen
+
+### Quellen: andere Tichu-KIs
+
+Mit beiden Entwicklern sind wir über Discord in Kontakt.
+
+- **Sean McCarthy:** [Tichu Engine](https://tichuengine.com/); wie seine KI aufgebaut und trainiert ist, steht unter [About](https://tichuengine.com/about)
+- **Andries Inze (ainze):** [github.com/ainze/tichu](https://github.com/ainze/tichu). Seine KI haben wir von ihm bekommen, sie liegt in `data/ainze/` (nur lokal, nicht deployen)
 
 ## Offene Punkte
 
